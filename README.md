@@ -11,5 +11,5 @@ Kéo một đường qua sợi dây rồi thả tay để chém. Đưa mọi ng�
 - `gen-man`: bộ sinh màn. Chép `levels.v`, `sim.v` vào cạnh `gen.v`, `stub.v`, biên dịch bằng `v -prod -cc gcc -o g .` rồi chạy `./g 23` (số là hạt giống), kết quả ở `levels_b.out`. Màn chỉ được giữ khi có lời giải chịu được sai lệch tay người chơi.
 - `sim.v`: vật lý dây và rơi, không dính đồ hoạ. `game.v`: điều khiển, hiệu ứng. `paint.v`: vẽ dây và đường chém.
 - `GameController.solve(màn, số lần)`: đánh thử ngẫu nhiên để kiểm màn có lời giải.
-- `assets/rig`: hai nhân vật dạng Kine2D, mỗi nhân vật 4 trạng thái idle, walk, run, rescued.
+- `assets/rig`: ba nhân vật dạng Kine2D (`deer` bé trai áo hươu, `tiger` bé gái áo hổ, `cat` bé gái áo mèo), mỗi nhân vật 4 trạng thái idle, walk, run, rescued.
 - `rig-src`: mã cắt mảnh, dựng xương, vẽ cảnh (đường dẫn ảnh gốc và thư mục nằm ở đầu tệp, chỉnh lại nếu chạy lại).

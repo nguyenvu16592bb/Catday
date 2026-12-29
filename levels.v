@@ -2,8 +2,8 @@ module main
 
 // Toạ độ theo khung 756 x 1344, mặt đất ở y = 1133. Xà ngang cao 40, dây buộc ở mép dưới xà.
 const ground_y = f32(1133)
-const girl = 0
-const ninja = 1
+const girl = 0 // bé gái (áo mèo hoặc áo hổ)
+const ninja = 1 // bé trai áo hươu
 const crate = 2
 
 struct RopeDef {
@@ -23,7 +23,7 @@ struct WhoDef {
 	y     f32 = 620
 	swing f32 // độ, biên độ đu đưa ban đầu (chỉ khi treo một dây)
 	balloon bool // có bóng bay: rơi chậm
-	look  int // màu áo của người áo đen
+	look  int // không còn dùng (trước là màu áo)
 }
 
 struct Wind {

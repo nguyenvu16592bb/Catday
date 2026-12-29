@@ -306,8 +306,9 @@ fn (mut g GameController) load_level(i int) {
 	for f in flowers[i] {
 		g.flows << g.img(mut stage, 'flower', f[0], f[1], 42, 42)
 	}
+	mut girls := i // bé gái áo mèo và áo hổ luân phiên
 	for w in lv.who {
-		mut n := core.Node.new(if w.kind == crate { 'Crate' } else if w.kind == girl { 'Girl' } else { 'Ninja' })
+		mut n := core.Node.new(if w.kind == crate { 'Crate' } else if w.kind == girl { 'Girl' } else { 'Boy' })
 		mut a := Actor{
 			node: n
 		}
@@ -324,10 +325,19 @@ fn (mut g GameController) load_level(i int) {
 				g.bloons << core.Node.new('none')
 			}
 			mut k := core.Node.new('Rig')
-			name := if w.kind == girl { 'girl' } else { 'ninja' }
+			name := if w.kind != girl {
+				'deer'
+			} else if girls % 2 == 0 {
+				'cat'
+			} else {
+				'tiger'
+			}
+			if w.kind == girl {
+				girls++
+			}
 			a.kine = k.add_component(&kine2d.Kine2D{
 				data:      assets.ref[assets.TextAsset](name + '-skel')
-				atlas:     assets.ref[assets.TextAsset](if w.look > 0 { 'ninja${w.look}-atlas' } else { name + '-atlas' })
+				atlas:     assets.ref[assets.TextAsset](name + '-atlas')
 				animation: 'idle'
 			})
 			k.scale = core.vec2(char_scale, char_scale)
