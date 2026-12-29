@@ -1,0 +1,4 @@
+# Cắt Dây Cứu Người: cảnh chính. GameController (game.v) dựng mọi thứ bằng mã.
+node Main {
+  node Game { GameController { } }
+}
