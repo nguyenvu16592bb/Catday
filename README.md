@@ -13,3 +13,50 @@ Kéo một đường qua sợi dây rồi thả tay để chém. Đưa mọi ng�
 - `GameController.solve(màn, số lần)`: đánh thử ngẫu nhiên để kiểm màn có lời giải.
 - `assets/rig`: ba nhân vật dạng Kine2D (`deer` bé trai áo hươu, `tiger` bé gái áo hổ, `cat` bé gái áo mèo), mỗi nhân vật 4 trạng thái idle, walk, run, rescued.
 - `rig-src`: mã cắt mảnh, dựng xương, vẽ cảnh (đường dẫn ảnh gốc và thư mục nằm ở đầu tệp, chỉnh lại nếu chạy lại).
+
+## v1.3 — Particle + vật lý tương đương Box2D (2026-12-29)
+
+Bản v1.2 giữ nguyên ở thư mục cũ; v1.3 làm trong thư mục copy này. Giữ nguyên 100 màn,
+save key (`cat-day-cuu-nguoi/save`, thêm khóa `fx` cho công tắc hiệu ứng), 3 nhân vật, âm thanh.
+
+### Particle (`particles.v`)
+Hạt vẽ bằng code (tròn/chữ nhật/vệt sáng/sao/tim/giọt nước/vòng sóng), pool cố định
+tái dùng vòng tròn, trần **300 hạt**, gộp thành 2 mesh (thường + cộng sáng) nên chỉ
+2 lượt vẽ. Công tắc **Hiệu ứng: Bật/Tắt** trong menu chọn màn, lưu vào save.
+- Cắt dây: sợi vụn + tia sáng loé. Tiếp đất: bụi + sao/tim (thùng: dăm gỗ).
+- Rơi nước: giọt bắn tung + bọt + vòng sóng. Dây cháy: tàn lửa bay liên tục, cháy đứt thì bùng tia lửa.
+- Chạm gai: lóe đỏ trắng + sao choáng. Thắng: pháo giấy confetti 3 chùm + sao/tim.
+- Thu hoa: sao vàng lấp lánh + cánh hoa. Đu nhanh: vệt mờ sau lưng. Kéo chém: lấp lánh đầu ngón tay.
+- Chạm xích/tấm sắt/cạnh ván: tia kim loại. Nảy nấm: lá xanh + sao.
+
+### Vật lý: tương đương Box2D, không phải Box2D thật
+Đã thử đường Box2D thật và bị chặn kỹ thuật, ghi rõ để khỏi thử lại:
+1. **Nhúng Box2D JS/WASM vào 1-file + cầu nối từ code V: không được.** Target webgl dịch
+   code V sang JS bằng `v2js`; gọi JS từ V bị từ chối lúc build (đã thử thật:
+   `v2js: error: calling js code (JS.catday_box2d_step) is not supported in WebGL builds`).
+   Trạng thái game nằm trong module JS đã dịch, không có FFI để bước Box2D bên ngoài rồi ghi ngược vào sim.
+2. **`velo.physics` của engine:** desktop là Box2D v3 (C), nhưng webgl là solver
+   TypeScript riêng của runtime và **không có joint** (không có RopeJoint/distance constraint
+   trên web), lại theo mô hình component/scene. Thay sim bằng nó sẽ đổi quỹ đạo rơi/đu của
+   100 màn đã kiểm lời giải theo sim hiện tại và mất các luật riêng (an toàn/ướt/đau,
+   thuyền/ván chạy, dây cháy, xích, xe lăn, bóng bay, gió, nấm nảy) mà Box2D không có.
+
+Lớp tương đương trong `sim.v`:
+- Bước cố định **120 Hz** (2 substep 240 Hz, giữ nguyên quỹ đạo đã kiểm), tích luỹ thời gian
+  + **nội suy vị trí vẽ** (người, thùng, điểm dây, thuyền/ván) nên không giật theo 60/90/120 Hz.
+- Va chạm **tròn/hộp**: cạnh ván bật ra (restitution 0.38 + ma sát dọc mép), tường nảy
+  (0.35 người / 0.45 thùng), thân-thân đẩy + đổi vận tốc (nảy 0.4).
+- **Thùng rơi gần thẳng đứng va mạnh thì nảy** (restitution 0.3, ma sát giữ 45% vận tốc ngang),
+  lộn theo vận tốc góc rồi phẳng dần; ném ngang mạnh thì đáp hẳn để giữ lời giải màn ném thùng.
+- Người nghiêng theo hướng văng, vận tốc góc tắt dần; dây là ràng buộc khoảng cách giải lặp 8 vòng.
+- Giới hạn so với Box2D thật: không xếp chồng hộp nhiều lớp, không ma sát tĩnh/động đầy đủ,
+  không CCD; thùng vẫn là hộp xấp xỉ tròn khi va cạnh ván/thân. Đủ cho cảm giác nảy/lăn của game này.
+
+### Kiểm chứng v1.3
+- Native: `tests/check_physics.v` 10/10 PASS (nảy thùng, cạnh ván, tường, thân-thân, nội suy,
+  dây không giãn, quỹ đạo 60 Hz = 120 Hz lệch 0,000 px).
+- Native: `tests/check_solve.v` đánh thử ngẫu nhiên 1000 lần/màn: **100/100 màn còn lời giải**.
+- Headless 390x844 (`tests/play.mjs`): vuốt cắt thắng màn 1 (save lên màn 2), màn 8 thùng rơi
+  nước + thắng, màn 9 đáp ván + thắng, màn 4 đáp thuyền, menu tắt/bật hiệu ứng lưu save,
+  FPS ~60, **0 pageerror**. Ảnh ở `shots/`, GIF `shots/cat-day-v13.gif`.
+- Chưa kiểm trên điện thoại thật, chưa đẩy GitHub. Zip giao không chứa khóa ký `.jks`/mật khẩu.

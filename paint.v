@@ -55,8 +55,8 @@ fn strip(pts []Pt, from int, to int, tex &assets.Texture, alpha f32) render.Text
 	for i in from .. to {
 		a := pts[i]
 		b := pts[i + 1]
-		dx := b.x - a.x
-		dy := b.y - a.y
+		dx := b.rx - a.rx
+		dy := b.ry - a.ry
 		l := f32(fmax(0.01, hyp(dx, dy)))
 		nx := -dy / l * 5.5
 		ny := dx / l * 5.5
@@ -65,8 +65,8 @@ fn strip(pts []Pt, from int, to int, tex &assets.Texture, alpha f32) render.Text
 		mut qy := ny
 		if i > from {
 			c := pts[i - 1]
-			ex := a.x - c.x
-			ey := a.y - c.y
+			ex := a.rx - c.rx
+			ey := a.ry - c.ry
 			m := f32(fmax(0.01, hyp(ex, ey)))
 			qx = (nx - ey / m * 5.5) / 2
 			qy = (ny + ex / m * 5.5) / 2
@@ -75,14 +75,14 @@ fn strip(pts []Pt, from int, to int, tex &assets.Texture, alpha f32) render.Text
 		mut sy := ny
 		if i + 1 < to {
 			c := pts[i + 2]
-			ex := c.x - b.x
-			ey := c.y - b.y
+			ex := c.rx - b.rx
+			ey := c.ry - b.ry
 			m := f32(fmax(0.01, hyp(ex, ey)))
 			sx = (nx - ey / m * 5.5) / 2
 			sy = (ny + ex / m * 5.5) / 2
 		}
 		k := pos.len / 2
-		pos << [a.x + qx, a.y + qy, a.x - qx, a.y - qy, b.x - sx, b.y - sy, b.x + sx, b.y + sy]
+		pos << [a.rx + qx, a.ry + qy, a.rx - qx, a.ry - qy, b.rx - sx, b.ry - sy, b.rx + sx, b.ry + sy]
 		v := if i % 2 == 0 { f32(0.005) } else { f32(0.5) }
 		uv << [f32(0), v, 1, v, 1, v + 0.495, 0, v + 0.495]
 		idx << [k, k + 1, k + 2, k, k + 2, k + 3]

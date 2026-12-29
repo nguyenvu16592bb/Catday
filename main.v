@@ -26,5 +26,6 @@ fn main() {
 	game.registry.register[GameController]()
 	game.registry.register[RopePainter]()
 	game.registry.register[LinePainter]()
+	game.registry.register[ParticlePainter]()
 	game.run()
 }

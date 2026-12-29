@@ -3,7 +3,13 @@ module main
 import math
 
 // Mô phỏng dây (Verlet), người treo, rơi và đáp. Không đụng tới đồ hoạ nên chạy thử được hàng nghìn lần để kiểm màn.
-const sim_h = f32(1.0 / 240.0)
+//
+// Lớp vật lý tương đương Box2D (lý do không nhúng Box2D thật: xem README): bước cố định 120 Hz
+// gồm 2 substep 240 Hz (giữ nguyên quỹ đạo 100 màn đã kiểm lời giải), tích luỹ thời gian +
+// nội suy vị trí vẽ nên không giật theo tần số quét màn hình; va chạm tròn/hộp với hệ số nảy
+// (restitution), ma sát (friction), vận tốc góc; dây là ràng buộc khoảng cách giải lặp 8 vòng.
+const step_h = f32(1.0 / 120.0) // bước vật lý cố định
+const sim_h = f32(1.0 / 240.0) // substep (2 substep mỗi bước)
 const gravity = f32(1500)
 const seg_len = f32(22)
 
@@ -21,6 +27,10 @@ mut:
 	y  f32
 	px f32
 	py f32
+	ox f32 // vị trí substep trước, để nội suy vẽ
+	oy f32
+	rx f32 // vị trí vẽ đã nội suy
+	ry f32
 }
 
 struct Rope {
@@ -44,7 +54,14 @@ mut:
 	py    f32
 	vx    f32
 	vy    f32
-	ang   f32
+	ang   f32 // độ
+	ang_v f32 // vận tốc góc, độ/giây
+	ox    f32 // vị trí substep trước, để nội suy vẽ
+	oy    f32
+	oang  f32
+	rx    f32 // vị trí vẽ đã nội suy
+	ry    f32
+	rang  f32
 	st    St = .hang
 	t     f32 // giây trong trạng thái
 	boat  int = -1
@@ -77,6 +94,8 @@ mut:
 	flowers [][]f32
 	got    []bool
 	fast   bool // bỏ qua độ cong của dây (người rơi y hệt), dùng khi kiểm màn
+	alpha  f32  // phần dư tích luỹ / substep, hệ số nội suy vẽ 0..1
+	rtime  f32  // thời gian vẽ đã nội suy (thuyền/ván chạy theo nó cho mượt)
 }
 
 fn new_sim(lv Level, flowers [][]f32) Sim {
@@ -117,6 +136,10 @@ fn new_sim(lv Level, flowers [][]f32) Sim {
 		}
 		b.px = b.x
 		b.py = b.y
+		b.ox = b.x
+		b.oy = b.y
+		b.rx = b.x
+		b.ry = b.y
 		if n == 1 && mv != 0 { // treo dưới xe lăn: bắt đầu ngay dưới xe, cùng vận tốc
 			b.x = ax + mv * f32(math.sin(ph))
 			b.px = b.x - mv * sp * f32(math.cos(ph)) * sim_h
@@ -143,7 +166,16 @@ fn new_sim(lv Level, flowers [][]f32) Sim {
 			k := f32(i) / f32(n)
 			x := ax + (b.x - ax) * k
 			y := r.ay + (b.y - r.ay) * k
-			ro.pts << Pt{x, y, x, y}
+			ro.pts << Pt{
+				x:  x
+				y:  y
+				px: x
+				py: y
+				ox: x
+				oy: y
+				rx: x
+				ry: y
+			}
 		}
 		s.ropes << ro
 	}
@@ -155,13 +187,21 @@ fn hyp(x f32, y f32) f32 {
 }
 
 fn (s &Sim) boat_x(i int) f32 {
+	return s.boat_x_at(i, s.time)
+}
+
+fn (s &Sim) boat_x_at(i int, t f32) f32 {
 	b := s.lv.boats[i]
-	return b.x + b.amp * f32(math.sin(b.spd * s.time))
+	return b.x + b.amp * f32(math.sin(b.spd * t))
 }
 
 fn (s &Sim) plat_dx(i int) f32 {
+	return s.plat_dx_at(i, s.time)
+}
+
+fn (s &Sim) plat_dx_at(i int, t f32) f32 {
 	p := s.lv.plats[i]
-	return if p.len > 4 { p[3] * f32(math.sin(p[4] * s.time)) } else { f32(0) }
+	return if p.len > 4 { p[3] * f32(math.sin(p[4] * t)) } else { f32(0) }
 }
 
 fn half_w(kind int) f32 {
@@ -181,11 +221,50 @@ fn (s &Sim) in_zone(z [][]f32, x f32) bool {
 	return false
 }
 
+// step: tích luỹ thời gian thật, chạy các bước cố định 120 Hz (mỗi bước 2 substep 240 Hz),
+// phần dư để nội suy vị trí vẽ. Máy 60/90/120 Hz đều cho cùng quỹ đạo, không giật.
 fn (mut s Sim) step(dt f32) {
 	s.acc += dt
+	if s.acc > step_h * 14 { // khung hình khựng dài: bỏ phần thừa, tránh vòng xoáy bù bước
+		s.acc = step_h * 14
+	}
 	for s.acc >= sim_h {
 		s.acc -= sim_h
 		s.tick()
+	}
+	s.alpha = s.acc / sim_h
+	s.render_pos()
+}
+
+// render_pos: vị trí vẽ = nội suy giữa substep trước và substep hiện tại.
+fn (mut s Sim) render_pos() {
+	a := s.alpha
+	s.rtime = s.time - sim_h + a * sim_h
+	for mut b in s.who {
+		b.rx = b.ox + (b.x - b.ox) * a
+		b.ry = b.oy + (b.y - b.oy) * a
+		b.rang = b.oang + (b.ang - b.oang) * a
+	}
+	for mut r in s.ropes {
+		for mut p in r.pts {
+			p.rx = p.ox + (p.x - p.ox) * a
+			p.ry = p.oy + (p.y - p.oy) * a
+		}
+	}
+}
+
+// snapshot: ghi vị trí đầu substep để nội suy.
+fn (mut s Sim) snapshot() {
+	for mut b in s.who {
+		b.ox = b.x
+		b.oy = b.y
+		b.oang = b.ang
+	}
+	for mut r in s.ropes {
+		for mut p in r.pts {
+			p.ox = p.x
+			p.oy = p.y
+		}
 	}
 }
 
@@ -201,6 +280,7 @@ fn (mut s Sim) hanging(w int) int {
 
 fn (mut s Sim) tick() {
 	h := sim_h
+	s.snapshot()
 	s.time += h
 	g := gravity * h * h
 	for mut r in s.ropes {
@@ -286,6 +366,62 @@ fn (mut s Sim) tick() {
 	for i in 0 .. s.who.len {
 		s.move_body(i, h)
 	}
+	s.collide_bodies()
+}
+
+// collide_bodies: va chạm tròn-tròn giữa các thân (người/thùng). Chỉ thân đang rơi mới bị đẩy
+// và đổi vận tốc theo pháp tuyến với hệ số nảy 0.4; thân đang treo/đã an toàn là vật cản.
+fn (mut s Sim) collide_bodies() {
+	for i in 0 .. s.who.len {
+		for j in i + 1 .. s.who.len {
+			mut a := &s.who[i]
+			mut b := &s.who[j]
+			if a.st != .fall && b.st != .fall {
+				continue
+			}
+			if a.st == .wet || a.st == .hurt || b.st == .wet || b.st == .hurt {
+				continue
+			}
+			ra := if a.kind == crate { f32(50) } else { f32(30) }
+			rb := if b.kind == crate { f32(50) } else { f32(30) }
+			ax := a.x
+			ay := a.y + if a.kind == crate { f32(52) } else { f32(45) }
+			bx := b.x
+			by := b.y + if b.kind == crate { f32(52) } else { f32(45) }
+			dx := bx - ax
+			dy := by - ay
+			d := hyp(dx, dy)
+			if d < 0.01 || d >= ra + rb - 4 { // chỉ xử khi lún rõ, tránh chạm nhẹ đổi quỹ đạo
+				continue
+			}
+			nx := dx / d
+			ny := dy / d
+			push := (ra + rb - 4 - d) / 2
+			avx := if a.st == .fall { a.vx } else { (a.x - a.px) / sim_h }
+			avy := if a.st == .fall { a.vy } else { (a.y - a.py) / sim_h }
+			bvx := if b.st == .fall { b.vx } else { (b.x - b.px) / sim_h }
+			bvy := if b.st == .fall { b.vy } else { (b.y - b.py) / sim_h }
+			rel := (bvx - avx) * nx + (bvy - avy) * ny // <0 là đang lao vào nhau
+			if a.st == .fall {
+				a.x -= nx * push
+				a.y -= ny * push
+				if rel < 0 {
+					a.vx += nx * rel * 0.7
+					a.vy += ny * rel * 0.7
+					a.ang_v += rel * 0.02
+				}
+			}
+			if b.st == .fall {
+				b.x += nx * push
+				b.y += ny * push
+				if rel < 0 {
+					b.vx -= nx * rel * 0.7
+					b.vy -= ny * rel * 0.7
+					b.ang_v -= rel * 0.02
+				}
+			}
+		}
+	}
 }
 
 // burn_seg: chỗ lửa đang cháy trên dây.
@@ -309,6 +445,8 @@ fn (mut s Sim) move_body(i int, h f32) {
 		if n == 0 {
 			b.vx = (b.x - b.px) / h
 			b.vy = (b.y - b.py) / h
+			// đà đu thành vận tốc góc: thùng lộn nhẹ, người nghiêng theo hướng văng
+			b.ang_v = fmax(-130, fmin(130, b.vx * if b.kind == crate { f32(0.055) } else { f32(0.02) }))
 			b.st = .fall
 			b.t = 0
 			return
@@ -331,12 +469,14 @@ fn (mut s Sim) move_body(i int, h f32) {
 		b.ang += (want - b.ang) * 0.06
 		return
 	}
-	if b.st == .safe && b.boat >= 0 {
-		b.x = s.boat_x(b.boat) + b.off
-		return
-	}
-	if b.st == .safe && b.plat >= 0 {
-		b.x = s.plat_dx(b.plat) + b.off
+	if b.st == .safe {
+		b.ang *= 1 - 7 * h // thùng lăn rồi phẳng dần, người đứng thẳng lại
+		if b.boat >= 0 {
+			b.x = s.boat_x(b.boat) + b.off
+		}
+		if b.plat >= 0 {
+			b.x = s.plat_dx(b.plat) + b.off
+		}
 		return
 	}
 	if b.st == .wet {
@@ -366,14 +506,24 @@ fn (mut s Sim) move_body(i int, h f32) {
 	was := b.y + foot(b.kind)
 	b.y += b.vy * h
 	now := b.y + foot(b.kind)
-	b.ang *= 0.985
+	if b.kind == crate { // thùng lộn theo vận tốc góc, tắt dần vì sức cản không khí
+		b.ang += b.ang_v * h
+		b.ang_v *= 1 - 0.35 * h
+	} else { // người nghiêng theo hướng văng ngang rồi thẳng dần
+		tilt := fmax(-30, fmin(30, b.vx * 0.035))
+		b.ang += (tilt - b.ang) * 3 * h + b.ang_v * h
+		b.ang_v *= 1 - 2.2 * h
+	}
+	rest_wall := if b.kind == crate { f32(0.45) } else { f32(0.35) }
 	if b.x < 34 {
 		b.x = 34
-		b.vx = 0
+		b.vx = if b.vx < -70 { -b.vx * rest_wall } else { f32(0) }
+		b.ang_v += b.vx * 0.03
 	}
 	if b.x > 722 {
 		b.x = 722
-		b.vx = 0
+		b.vx = if b.vx > 70 { -b.vx * rest_wall } else { f32(0) }
+		b.ang_v += b.vx * 0.03
 	}
 	if b.vy <= 0 {
 		return
@@ -392,9 +542,17 @@ fn (mut s Sim) move_body(i int, h f32) {
 	for k, p in s.lv.plats {
 		o := s.plat_dx(k)
 		if was <= p[2] + 2 && now >= p[2] && b.x > p[0] + o - 10 && b.x < p[1] + o + 10 {
-			b.plat = k
-			b.off = b.x - o
-			s.land(i, p[2], false)
+			if s.land_or_bounce(i, p[2], false) {
+				b.plat = k
+				b.off = b.x - o
+			}
+			return
+		}
+	}
+	// va chạm cạnh ván: tròn (người) / hộp (thùng) chạm mép ván thì bật ra, ma sát dọc mép
+	for k, p in s.lv.plats {
+		o := s.plat_dx(k)
+		if s.plat_side(i, p[0] + o, p[1] + o, p[2]) {
 			return
 		}
 	}
@@ -421,7 +579,7 @@ fn (mut s Sim) move_body(i int, h f32) {
 				if c.boat >= 0 {
 					b.off = b.x - s.boat_x(c.boat)
 				}
-				s.land(i, top, false)
+				s.land_or_bounce(i, top, false)
 				return
 			}
 		}
@@ -449,7 +607,7 @@ fn (mut s Sim) move_body(i int, h f32) {
 			s.events << Event{'ouch', b.x, ground_y - 30, i}
 			return
 		}
-		s.land(i, ground_y, true)
+		s.land_or_bounce(i, ground_y, true)
 	}
 }
 
@@ -464,7 +622,77 @@ fn (mut s Sim) land(i int, y f32, soil bool) {
 	b.flat = 1
 	b.vx = 0
 	b.vy = 0
+	b.ang_v = 0
 	s.events << Event{'land', b.x, y, i}
+}
+
+// land_or_bounce: thùng rơi gần thẳng đứng mà va mạnh thì nảy (restitution 0.3), ma sát giữ
+// 45% vận tốc ngang, lăn theo đà; va nhẹ hoặc ném ngang mạnh thì đáp hẳn (giữ lời giải màn
+// ném thùng). Trả về true nếu đã đáp an toàn. Người luôn đáp an toàn như cũ.
+fn (mut s Sim) land_or_bounce(i int, y f32, soil bool) bool {
+	mut b := &s.who[i]
+	if b.kind == crate && b.vy > 520 && math.abs(b.vx) < 190 {
+		b.y = y - foot(b.kind)
+		b.vy = -b.vy * 0.3
+		b.vx *= 0.45
+		b.ang_v = fmax(-150, fmin(150, b.vx * 0.35 + b.ang_v * 0.4))
+		b.flat = 1
+		s.events << Event{'bounce', b.x, y, i}
+		return false
+	}
+	s.land(i, y, soil)
+	return true
+}
+
+// plat_side: thân đang rơi chạm cạnh ván (hộp x0..x1, mặt trên y, dày 30). Đẩy ra theo pháp
+// tuyến ngang, bật vận tốc ngang với restitution 0.38, ma sát làm chậm rơi dọc mép.
+fn (mut s Sim) plat_side(i int, x0 f32, x1 f32, y f32) bool {
+	mut b := &s.who[i]
+	rad := if b.kind == crate { f32(46) } else { f32(24) }
+	cx := b.x
+	cy := b.y + if b.kind == crate { f32(52) } else { f32(foot(b.kind) - 24) }
+	if cy < y - 6 || cy > y + 30 + rad {
+		return false
+	}
+	qx := fmax(x0, fmin(x1, cx))
+	qy := fmax(y, fmin(y + 30, cy))
+	dx := cx - qx
+	dy := cy - qy
+	d := hyp(dx, dy)
+	if d >= rad {
+		return false
+	}
+	if d < 0.01 { // tâm nằm trong ván: đẩy ra mép gần nhất
+		if cx - x0 < x1 - cx {
+			b.x = x0 - rad
+			if b.vx > 0 {
+				b.vx = -b.vx * 0.38
+			}
+		} else {
+			b.x = x1 + rad
+			if b.vx < 0 {
+				b.vx = -b.vx * 0.38
+			}
+		}
+		s.events << Event{'bump', b.x, cy, i}
+		return true
+	}
+	nx := dx / d
+	ny := dy / d
+	if math.abs(nx) < 0.45 { // chạm mặt trên/dưới: để luật đáp mặt trên xử, không can thiệp
+		return false
+	}
+	b.x += nx * (rad - d)
+	b.y += ny * (rad - d)
+	vn := b.vx * nx + b.vy * ny
+	if vn < 0 {
+		b.vx -= (1 + 0.38) * vn * nx
+		b.vy -= (1 + 0.38) * vn * ny
+		b.vy *= 0.92 // ma sát dọc mép ván
+		b.ang_v += vn * 0.04
+		s.events << Event{'bump', qx, qy, i}
+	}
+	return true
 }
 
 // line_up: ở chế độ nhanh, trải các điểm dây thành đoạn thẳng từ xà tới người.

@@ -88,6 +88,12 @@ pub mut:
 	mute    bool             @['hide']
 	ink     core.Color = core.rgba(47, 72, 83, 255) @['hide']
 	music   bool             @['hide']
+	parts   Particles        @['hide'] // pool hạt hiệu ứng vẽ code
+	parts_n &core.Node       = unsafe { nil } @['hide']
+	fx_on   bool = true      @['hide'] // công tắc hiệu ứng hạt trong menu
+	ember_t f32              @['hide'] // nhịp tàn lửa dây cháy
+	trail_t f32              @['hide'] // nhịp vệt mờ khi đu
+	drag_t  f32              @['hide'] // nhịp lấp lánh đầu ngón tay
 }
 
 fn (mut g GameController) rnd(a f32, b f32) f32 {
@@ -140,8 +146,15 @@ pub fn (mut g GameController) start() {
 	root.add_child(mut ln)
 	g.hud = core.Node.new('Hud')
 	root.add_child(mut g.hud)
+	g.parts = new_particles()
+	mut pn := core.Node.new('Particles')
+	pn.add_component(&ParticlePainter{ game: g })
+	root.add_child(mut pn)
+	g.parts_n = pn
 	mut st := g.scene().store
 	g.mute = st.get_bool('mute', false)
+	g.fx_on = st.get_bool('fx', true)
+	g.parts.on = g.fx_on
 	at := st.get_int('level', 0) % level_count
 	if st.get_int('open', 0) < at { // bản 20 màn chỉ lưu màn đang chơi
 		st.set_int('open', at)
@@ -238,6 +251,7 @@ fn (mut g GameController) load_level(i int) {
 	g.line.flash = 0
 	g.actors.clear()
 	g.fx.clear()
+	g.parts.clear()
 	g.boats.clear()
 	g.carts.clear()
 	g.caps.clear()
@@ -261,6 +275,10 @@ fn (mut g GameController) load_level(i int) {
 	root.add_child(mut g.stage)
 	root.add_child(mut g.front)
 	root.add_child(mut g.hud)
+	if g.parts_n != unsafe { nil } { // hạt vẽ trên cảnh và HUD, dưới menu
+		g.parts_n.remove_from_parent()
+		root.add_child(mut g.parts_n)
+	}
 	mut stage := g.stage
 	// nước, thuyền nằm sau người
 	for q in lv.water {
@@ -472,6 +490,9 @@ fn (mut g GameController) open_menu(page int) {
 	g.mbtns << Btn{'mute', 36, 152, 96, 96}
 	g.icon(mut m, 'i_close', 672, 200, 54)
 	g.mbtns << Btn{'close', 624, 152, 96, 96}
+	g.panel(mut m, 545, 262, 204, 54, if g.fx_on { core.rgba(168, 217, 72, 255) } else { core.rgba(224, 231, 232, 255) }, 27)
+	g.label(mut m, if g.fx_on { 'Hiệu ứng: Bật' } else { 'Hiệu ứng: Tắt' }, 545, 262, 27, 'center')
+	g.mbtns << Btn{'fx', 443, 235, 204, 54}
 	tint := [core.rgba(168, 217, 72, 255), core.rgba(250, 190, 130, 255), core.rgba(160, 215, 175, 255), core.rgba(160, 170, 226, 255), core.rgba(186, 214, 236, 255)][page]
 	for k in 0 .. 20 {
 		i := page * 20 + k
@@ -532,6 +553,16 @@ fn (mut g GameController) press(list []Btn, p core.Vec2) bool {
 			'close' { g.close_menu() }
 			'prev' { g.open_menu(g.page - 1) }
 			'next' { g.open_menu(g.page + 1) }
+			'fx' {
+				g.fx_on = !g.fx_on
+				mut st := g.scene().store
+				st.set_bool('fx', g.fx_on)
+				g.parts.on = g.fx_on
+				if !g.fx_on {
+					g.parts.clear()
+				}
+				g.open_menu(g.page)
+			}
 			'mute' {
 				g.mute = !g.mute
 				mut st := g.scene().store
@@ -584,6 +615,7 @@ pub fn (mut g GameController) update(dt0 f32) {
 	dt := f32(fmin(dt0, 0.05))
 	g.time += dt
 	g.handle_input(dt)
+	g.parts.update(dt)
 	if g.menu != unsafe { nil } {
 		return
 	}
@@ -599,6 +631,7 @@ pub fn (mut g GameController) update(dt0 f32) {
 	g.sim.events.clear()
 	g.place(dt)
 	g.run_fx(dt)
+	g.emit_ambient(dt)
 	g.line.flash = f32(fmax(0, g.line.flash - dt * 4))
 	for i, mut c in g.clouds {
 		c.position.x += f32(math.sin(g.time * 0.25 + f32(i) * 1.7)) * 1.6 * dt
@@ -636,6 +669,9 @@ pub fn (mut g GameController) update(dt0 f32) {
 				g.pop('spark', g.rnd(40, 716), g.rnd(150, 520), 34, g.rnd(-40, 40), g.rnd(20, 90),
 					120, 1.7)
 			}
+			g.parts.confetti(120, 240, 42)
+			g.parts.confetti(636, 240, 42)
+			g.parts.confetti(378, 170, 36)
 		}
 		if g.over < 0 && g.over_t > 1.7 {
 			g.load_level(g.level)
@@ -775,6 +811,7 @@ fn (mut g GameController) do_slash(x0 f32, y0 f32, x1 f32, y1 f32) {
 fn (mut g GameController) on_event(e Event) {
 	match e.kind {
 		'cut' {
+			g.parts.cut_burst(e.x, e.y)
 			g.pop('slash', e.x, e.y, 74, 0, 0, 0, 0.28)
 			for _ in 0 .. 5 {
 				g.pop('fray', e.x, e.y, 20, g.rnd(-150, 150), g.rnd(-190, -30), 700, 0.7)
@@ -782,18 +819,21 @@ fn (mut g GameController) on_event(e Event) {
 		}
 		'clang' {
 			g.sfx('clang')
+			g.parts.clang_burst(e.x, e.y)
 			for _ in 0 .. 5 {
 				g.pop('spark', e.x, e.y, 22, g.rnd(-190, 190), g.rnd(-190, 60), 500, 0.45)
 			}
 		}
 		'burnt' {
 			g.sfx('fire')
+			g.parts.burnt_burst(e.x, e.y)
 			for _ in 0 .. 6 {
 				g.pop('flame', e.x, e.y, 22, g.rnd(-90, 90), g.rnd(-160, -30), 200, 0.6)
 			}
 		}
 		'flower' {
 			g.sfx('flower')
+			g.parts.flower_burst(e.x, e.y)
 			for mut f in g.flows {
 				if f.active && math.abs(f.position.x - e.x) < 1 && math.abs(f.position.y - e.y) < 1 {
 					f.active = false
@@ -805,6 +845,7 @@ fn (mut g GameController) on_event(e Event) {
 		}
 		'land' {
 			g.sfx('land')
+			g.parts.land_burst(e.x, e.y, g.sim.who[e.who].kind == crate)
 			if g.bloons[e.who].active && g.sim.who[e.who].balloon {
 				mut bl := g.bloons[e.who]
 				bl.active = false
@@ -822,6 +863,7 @@ fn (mut g GameController) on_event(e Event) {
 		}
 		'splash' {
 			g.sfx('splash')
+			g.parts.splash_burst(e.x, e.y)
 			for _ in 0 .. 16 {
 				g.pop('drop', e.x + g.rnd(-26, 26), e.y, 18, g.rnd(-190, 190), g.rnd(-520, -200), 1200,
 					0.9)
@@ -829,6 +871,7 @@ fn (mut g GameController) on_event(e Event) {
 		}
 		'boing' {
 			g.sfx('boing')
+			g.parts.boing_burst(e.x, e.y)
 			for mut c in g.caps {
 				if math.abs(c.position.x - e.x) < 2 {
 					c.kill_tweens()
@@ -839,11 +882,55 @@ fn (mut g GameController) on_event(e Event) {
 		}
 		'ouch' {
 			g.sfx('ouch')
+			g.parts.thorn_burst(e.x, e.y)
 			for _ in 0 .. 7 {
 				g.pop('spark', e.x, e.y - 40, 28, g.rnd(-200, 200), g.rnd(-260, -60), 500, 0.7)
 			}
 		}
+		'bounce' {
+			g.sfx('land')
+			g.parts.bounce_burst(e.x, e.y)
+		}
+		'bump' {
+			g.parts.clang_burst(e.x, e.y)
+		}
 		else {}
+	}
+}
+
+// emit_ambient: tàn lửa từ dây đang cháy, vệt mờ khi đu nhanh, lấp lánh đầu ngón tay kéo chém.
+fn (mut g GameController) emit_ambient(dt f32) {
+	if !g.fx_on {
+		return
+	}
+	g.ember_t -= dt
+	if g.ember_t <= 0 {
+		g.ember_t = 0.045
+		for r in g.sim.ropes {
+			if r.cut < 0 && r.def.burn > 0 {
+				q := r.pts[burn_seg(r)]
+				g.parts.ember(q.rx, q.ry - 8)
+			}
+		}
+	}
+	g.trail_t -= dt
+	if g.trail_t <= 0 {
+		g.trail_t = 0.035
+		for b in g.sim.who {
+			if b.st == .hang && b.kind != crate {
+				sp := hyp(b.x - b.px, b.y - b.py) / sim_h
+				if sp > 300 {
+					g.parts.trail(b.rx, b.ry + 46)
+				}
+			}
+		}
+	}
+	if g.drag {
+		g.drag_t -= dt
+		if g.drag_t <= 0 {
+			g.drag_t = 0.05
+			g.parts.drag_spark(g.line.x1, g.line.y1)
+		}
 	}
 }
 
@@ -918,7 +1005,7 @@ fn (g &GameController) path_clear(x f32, d f32) bool {
 fn (mut g GameController) place(dt f32) {
 	s := &g.sim
 	for i, mut b in g.boats {
-		b.position = core.vec2(s.boat_x(i), ground_y + 12 + 3 * f32(math.sin(g.time * 2)))
+		b.position = core.vec2(s.boat_x_at(i, s.rtime), ground_y + 12 + 3 * f32(math.sin(g.time * 2)))
 		b.rotation = 1.6 * f32(math.sin(g.time * 1.6))
 	}
 	for i, mut n in g.waves {
@@ -926,7 +1013,7 @@ fn (mut g GameController) place(dt f32) {
 	}
 	for i in 0 .. g.plats.len {
 		p := s.lv.plats[i]
-		g.plats[i].position.x = (p[0] + p[1]) / 2 + s.plat_dx(i)
+		g.plats[i].position.x = (p[0] + p[1]) / 2 + s.plat_dx_at(i, s.rtime)
 	}
 	for i, mut f in g.flows {
 		k := 1 + 0.08 * f32(math.sin(g.time * 3 + f32(i)))
@@ -952,7 +1039,7 @@ fn (mut g GameController) place(dt f32) {
 				q := r.pts[burn_seg(r)]
 				left := fmax(0, 1 - s.time / r.def.burn)
 				k := (0.55 + 0.75 * (1 - left)) * (1 + 0.1 * f32(math.sin(g.time * 17 + f32(i))))
-				f.position = core.vec2(q.x, q.y - 14 * k)
+				f.position = core.vec2(q.rx, q.ry - 14 * k)
 				f.scale = core.vec2(k, k)
 			}
 		}
@@ -964,27 +1051,27 @@ fn (mut g GameController) place(dt f32) {
 		mut a := &g.actors[i]
 		b := s.who[i]
 		if b.kind == crate {
-			a.node.position = core.vec2(b.x, b.y)
-			a.node.rotation = b.ang * 0.7
+			a.node.position = core.vec2(b.rx, b.ry)
+			a.node.rotation = b.rang
 			continue
 		}
-		a.node.rotation = b.ang
+		a.node.rotation = b.rang
 		q := b.flat * f32(math.sin(b.t * 16)) * 0.16
 		a.node.scale = core.vec2(1, 1)
 		a.kine.speed = 1
 		match b.st {
 			.hang {
-				a.node.position = core.vec2(b.x, b.y)
+				a.node.position = core.vec2(b.rx, b.ry)
 			}
 			.fall {
-				a.node.position = core.vec2(b.x, b.y)
+				a.node.position = core.vec2(b.rx, b.ry)
 				a.kine.speed = 1.8
 			}
 			.safe {
 				mut rig := a.kine.node
 				rig.scale = core.vec2(char_scale * a.dir * (1 + q), char_scale * (1 - q))
 				if a.leave < 0 {
-					a.x = b.x
+					a.x = b.rx
 					if b.t > 0.18 {
 						if a.anim == 'idle' {
 							g.sfx('happy')
@@ -1012,16 +1099,16 @@ fn (mut g GameController) place(dt f32) {
 						a.x += a.dir * 236 * dt
 					}
 				}
-				a.node.position = core.vec2(a.x, b.y)
+				a.node.position = core.vec2(a.x, b.ry)
 			}
 			.wet {
-				a.node.position = core.vec2(b.x, b.y)
+				a.node.position = core.vec2(b.rx, b.ry)
 				a.node.rotation = 5 * f32(math.sin(b.t * 5))
 				a.kine.speed = 1.6
 			}
 			.hurt {
 				hop := f32(fmax(0, f32(math.sin(b.t * 9)))) * 34 * f32(fmax(0, 1 - b.t * 0.7))
-				a.node.position = core.vec2(b.x, b.y - hop)
+				a.node.position = core.vec2(b.rx, b.ry - hop)
 				a.node.rotation = 6 * f32(math.sin(b.t * 18)) * f32(fmax(0, 1 - b.t))
 				a.kine.speed = 2
 			}
