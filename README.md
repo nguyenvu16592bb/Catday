@@ -179,3 +179,24 @@ thắng màn 1, màn 4 lò xo và màn đã sửa (39/62), khổ 320 hint es kh�
   ngẫu nhiên như `check_solve.v`, giữ lời giải vuốt theo đường gợi ý bám dây
   vẫn thắng khi lệch nhịp +-0.3s. Kiểm: `tests/hint_play.mjs` vuốt theo gợi ý
   thắng màn khó 57/74/90 + khổ 320, 0 pageerror.
+
+## v1.5.3 — Sửa nhiều màn không qua được (2026-12-30, local chưa đẩy)
+
+User báo nhiều màn không qua nổi. Kiểm thật 100 màn: solver ngẫu nhiên
+1000 lần/màn + replay gợi ý lệch nhịp +-0,5s (11 mốc). Lỗi gốc: 17 màn
+(23/32/39/40/46/50/53/67/72/74/78/81/82/91/94/97/98) cửa sổ cắt thắng chỉ
+~+-0,1s, trong khi đường gợi ý xanh +-0,35s — xanh mà vuốt vẫn thua.
+
+- Sửa từng màn đó (không làm dễ toàn cục): thêm 1 nhát cắt cho màn 2 người
+  chỉ có 1 nhát (32/72/78/94/97), thu hẹp hồ/gai, nới ván đáp, giảm gió/
+  tốc độ xe lăn/thuyền, kéo dài dây cháy; màn 40/53/78/97 đổi item dùng lại
+  không đỡ được đường rơi thành đệm hơi trên vùng nguy hiểm. Nới thêm
+  19/37/56/60/92 (thuyền/ván chạy quá nhanh).
+- Sinh lại hint 100 màn: tìm 90 lời giải thắng/màn, chấm lệch nhịp +-0,5s +
+  lệch đường vuốt +-20px, tối ưu dịch nhịp; 7 màn còn chặt sinh lại bằng
+  replay exact. Cửa sổ xanh thu về +-0,28s đúng vùng thắng thật; bật gợi ý
+  game chậm 0,8x cho dễ canh nhịp.
+- Kết quả audit exact: hint thắng đúng nhịp 100/100, 93/100 màn chịu lệch
+  +-0,3s trở lên (r11>=8), màn chặt nhất r11=6/11 (~+-0,25s); solver ngẫu
+  nhiên trung bình tăng, không màn nào mất lời giải. Chi tiết số đo trong
+  báo cáo giao bản.

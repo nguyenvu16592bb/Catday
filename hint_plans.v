@@ -1,107 +1,107 @@
 module main
 
-// Lời giải gợi ý 100 màn, sinh bằng tests/gen_hint.v (solver ngẫu nhiên +
-// kiểm chịu lệch nhịp +-0.3s). t = giây cắt, a/ia + b/ib = dây/điểm dây
+// Lời giải gợi ý 100 màn, sinh bằng tests/gen_hint.v bản v1.5.3 (solver ngẫu nhiên +
+// kiểm chịu lệch nhịp +-0.5s và lệch đường vuốt +-20px, tối ưu dịch nhịp). t = giây cắt, a/ia + b/ib = dây/điểm dây
 // đường gợi ý đi qua, dx/dy = hướng vuốt khi cắt một dây.
 const hint_plans = [
-	[HintCut{ t: 2.292, a: 1, ia: 1, b: 0, ib: 8, dx: -0.868, dy: 0.497 }, ], // màn 1 robust 7/7
-	[HintCut{ t: 0.896, a: 0, ia: 8, b: 0, ib: 9, dx: 1.000, dy: 0.000 }, ], // màn 2 robust 7/7
-	[HintCut{ t: 2.754, a: 0, ia: 3, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 3.704, a: 1, ia: 1, b: 1, ib: 11, dx: 1.000, dy: 0.000 }, ], // màn 3 robust 7/7
-	[HintCut{ t: 0.796, a: 0, ia: 6, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 4 robust 7/7
-	[HintCut{ t: 1.192, a: 0, ia: 4, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 5 robust 7/7
-	[HintCut{ t: 1.892, a: 0, ia: 8, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 6 robust 7/7
-	[HintCut{ t: 0.908, a: 0, ia: 5, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 7 robust 7/7
-	[HintCut{ t: 3.358, a: 0, ia: 2, b: 1, ib: 3, dx: -0.646, dy: 0.763 }, ], // màn 8 robust 7/7
-	[HintCut{ t: 0.583, a: 1, ia: 2, b: 1, ib: 5, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.462, a: 0, ia: 6, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 9 robust 7/7
-	[HintCut{ t: 2.021, a: 2, ia: 9, b: 0, ib: 4, dx: -0.962, dy: -0.271 }, ], // màn 10 robust 7/7
-	[HintCut{ t: 3.587, a: 1, ia: 10, b: 0, ib: 7, dx: -0.996, dy: -0.085 }, ], // màn 11 robust 7/7
-	[HintCut{ t: 4.521, a: 0, ia: 2, b: 1, ib: 5, dx: 0.982, dy: 0.187 }, ], // màn 12 robust 7/7
-	[HintCut{ t: 3.704, a: 0, ia: 7, b: 0, ib: 10, dx: 1.000, dy: 0.000 }, ], // màn 13 robust 7/7
-	[HintCut{ t: 4.083, a: 0, ia: 7, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 14 robust 7/7
-	[HintCut{ t: 0.833, a: 1, ia: 9, b: 0, ib: 3, dx: -0.866, dy: -0.501 }, ], // màn 15 robust 7/7
-	[HintCut{ t: 3.996, a: 0, ia: 8, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 16 robust 7/7
-	[HintCut{ t: 4.642, a: 2, ia: 4, b: 1, ib: 8, dx: -0.941, dy: 0.339 }, HintCut{ t: 5.750, a: 3, ia: 1, b: 0, ib: 1, dx: -1.000, dy: 0.000 }, ], // màn 17 robust 7/7
-	[HintCut{ t: 2.567, a: 0, ia: 5, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.183, a: 1, ia: 7, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 18 robust 7/7
-	[HintCut{ t: 4.033, a: 0, ia: 1, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 19 robust 6/7
-	[HintCut{ t: 3.129, a: 3, ia: 4, b: 1, ib: 6, dx: -0.979, dy: 0.202 }, ], // màn 20 robust 7/7
-	[HintCut{ t: 2.204, a: 0, ia: 11, b: 1, ib: 6, dx: 0.933, dy: -0.360 }, ], // màn 21 robust 7/7
-	[HintCut{ t: 2.038, a: 0, ia: 9, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, HintCut{ t: 3.825, a: 1, ia: 7, b: 1, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 22 robust 7/7
-	[HintCut{ t: 3.271, a: 0, ia: 8, b: 0, ib: 10, dx: 1.000, dy: 0.000 }, ], // màn 23 robust 6/7
-	[HintCut{ t: 4.833, a: 0, ia: 9, b: 1, ib: 4, dx: 0.919, dy: -0.395 }, HintCut{ t: 7.758, a: 1, ia: 3, b: 1, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 24 robust 7/7
-	[HintCut{ t: 2.521, a: 0, ia: 5, b: 1, ib: 1, dx: 0.938, dy: -0.347 }, HintCut{ t: 2.937, a: 1, ia: 5, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.708, a: 2, ia: 5, b: 2, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 25 robust 6/7
-	[HintCut{ t: 0.642, a: 0, ia: 6, b: 1, ib: 2, dx: 0.950, dy: -0.312 }, HintCut{ t: 1.254, a: 2, ia: 2, b: 2, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 26 robust 7/7
-	[HintCut{ t: 2.288, a: 0, ia: 13, b: 0, ib: 14, dx: 1.000, dy: 0.000 }, ], // màn 27 robust 7/7
-	[HintCut{ t: 3.787, a: 0, ia: 6, b: 1, ib: 8, dx: 0.986, dy: 0.164 }, HintCut{ t: 5.692, a: 1, ia: 7, b: 1, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 28 robust 7/7
-	[HintCut{ t: 2.925, a: 1, ia: 6, b: 0, ib: 7, dx: -0.996, dy: 0.085 }, ], // màn 29 robust 6/7
-	[HintCut{ t: 3.717, a: 3, ia: 10, b: 1, ib: 3, dx: -0.945, dy: -0.328 }, HintCut{ t: 5.717, a: 0, ia: 11, b: 0, ib: 11, dx: 1.000, dy: 0.000 }, ], // màn 30 robust 7/7
-	[HintCut{ t: 2.658, a: 0, ia: 4, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 31 robust 7/7
-	[HintCut{ t: 1.192, a: 1, ia: 2, b: 0, ib: 9, dx: -0.926, dy: 0.377 }, ], // màn 32 robust 3/7
-	[HintCut{ t: 3.342, a: 0, ia: 11, b: 0, ib: 12, dx: 1.000, dy: 0.000 }, ], // màn 33 robust 6/7
-	[HintCut{ t: 3.679, a: 1, ia: 3, b: 0, ib: 4, dx: -0.995, dy: 0.104 }, HintCut{ t: 7.008, a: 2, ia: 3, b: 2, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 34 robust 5/7
-	[HintCut{ t: 1.167, a: 1, ia: 7, b: 0, ib: 4, dx: -0.974, dy: -0.225 }, HintCut{ t: 3.404, a: 2, ia: 5, b: 2, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 35 robust 7/7
-	[HintCut{ t: 4.662, a: 1, ia: 10, b: 2, ib: 1, dx: 0.707, dy: -0.707 }, HintCut{ t: 8.146, a: 0, ia: 8, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 36 robust 6/7
-	[HintCut{ t: 5.850, a: 0, ia: 1, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 37 robust 6/7
-	[HintCut{ t: 2.613, a: 2, ia: 7, b: 2, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 38 robust 7/7
-	[HintCut{ t: 1.012, a: 0, ia: 5, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 39 robust 4/7
-	[HintCut{ t: 3.012, a: 2, ia: 5, b: 0, ib: 9, dx: -0.981, dy: 0.195 }, HintCut{ t: 3.929, a: 0, ia: 1, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 40 robust 5/7
-	[HintCut{ t: 2.708, a: 1, ia: 9, b: 1, ib: 8, dx: 1.000, dy: 0.000 }, HintCut{ t: 3.367, a: 0, ia: 10, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 41 robust 7/7
-	[HintCut{ t: 2.175, a: 0, ia: 8, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 42 robust 7/7
-	[HintCut{ t: 2.421, a: 0, ia: 1, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 43 robust 7/7
-	[HintCut{ t: 1.150, a: 0, ia: 7, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 44 robust 7/7
-	[HintCut{ t: 1.975, a: 0, ia: 4, b: 2, ib: 1, dx: 0.988, dy: -0.155 }, HintCut{ t: 5.937, a: 3, ia: 5, b: 3, ib: 10, dx: 1.000, dy: 0.000 }, ], // màn 45 robust 7/7
-	[HintCut{ t: 3.196, a: 0, ia: 5, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 46 robust 3/7
-	[HintCut{ t: 0.621, a: 0, ia: 3, b: 2, ib: 6, dx: 0.987, dy: 0.159 }, ], // màn 47 robust 7/7
-	[HintCut{ t: 4.000, a: 0, ia: 2, b: 1, ib: 8, dx: 0.946, dy: 0.325 }, ], // màn 48 robust 7/7
-	[HintCut{ t: 4.558, a: 2, ia: 5, b: 0, ib: 5, dx: -1.000, dy: 0.028 }, ], // màn 49 robust 7/7
-	[HintCut{ t: 2.692, a: 1, ia: 4, b: 3, ib: 7, dx: 0.985, dy: 0.173 }, HintCut{ t: 6.454, a: 0, ia: 11, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 50 robust 4/7
-	[HintCut{ t: 4.312, a: 2, ia: 4, b: 0, ib: 9, dx: -0.963, dy: 0.271 }, ], // màn 51 robust 7/7
-	[HintCut{ t: 4.254, a: 0, ia: 6, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 52 robust 7/7
-	[HintCut{ t: 0.858, a: 0, ia: 3, b: 1, ib: 3, dx: 1.000, dy: 0.001 }, ], // màn 53 robust 3/7
-	[HintCut{ t: 2.908, a: 0, ia: 12, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.142, a: 1, ia: 12, b: 1, ib: 12, dx: 1.000, dy: 0.000 }, ], // màn 54 robust 7/7
-	[HintCut{ t: 4.904, a: 1, ia: 7, b: 0, ib: 2, dx: -0.937, dy: -0.350 }, HintCut{ t: 5.779, a: 2, ia: 4, b: 2, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 55 robust 7/7
-	[HintCut{ t: 1.292, a: 0, ia: 5, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 56 robust 7/7
-	[HintCut{ t: 1.938, a: 2, ia: 5, b: 2, ib: 7, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.096, a: 1, ia: 6, b: 0, ib: 8, dx: -0.951, dy: 0.308 }, ], // màn 57 robust 7/7
-	[HintCut{ t: 2.225, a: 1, ia: 4, b: 0, ib: 15, dx: -0.740, dy: 0.673 }, ], // màn 58 robust 7/7
-	[HintCut{ t: 1.263, a: 2, ia: 9, b: 0, ib: 11, dx: -0.992, dy: 0.126 }, HintCut{ t: 1.788, a: 3, ia: 6, b: 3, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 59 robust 7/7
-	[HintCut{ t: 3.850, a: 2, ia: 8, b: 0, ib: 6, dx: -0.995, dy: -0.102 }, HintCut{ t: 4.562, a: 0, ia: 8, b: 3, ib: 6, dx: 0.996, dy: -0.091 }, HintCut{ t: 7.867, a: 3, ia: 4, b: 3, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 60 robust 6/7
-	[HintCut{ t: 2.921, a: 0, ia: 5, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 61 robust 6/7
-	[HintCut{ t: 3.383, a: 0, ia: 10, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 62 robust 7/7
-	[HintCut{ t: 3.917, a: 1, ia: 3, b: 0, ib: 7, dx: -0.968, dy: 0.250 }, ], // màn 63 robust 7/7
-	[HintCut{ t: 1.871, a: 0, ia: 10, b: 1, ib: 3, dx: 0.840, dy: -0.543 }, ], // màn 64 robust 7/7
-	[HintCut{ t: 2.021, a: 1, ia: 5, b: 1, ib: 3, dx: 1.000, dy: 0.000 }, HintCut{ t: 3.287, a: 2, ia: 2, b: 2, ib: 4, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.062, a: 0, ia: 10, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 65 robust 7/7
-	[HintCut{ t: 4.896, a: 1, ia: 1, b: 3, ib: 7, dx: 0.904, dy: 0.428 }, HintCut{ t: 6.392, a: 0, ia: 9, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 66 robust 7/7
-	[HintCut{ t: 3.358, a: 0, ia: 10, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 67 robust 6/7
-	[HintCut{ t: 3.612, a: 1, ia: 7, b: 1, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 68 robust 7/7
-	[HintCut{ t: 2.946, a: 0, ia: 10, b: 1, ib: 6, dx: 0.897, dy: -0.443 }, ], // màn 69 robust 7/7
-	[HintCut{ t: 0.750, a: 3, ia: 6, b: 2, ib: 5, dx: -0.993, dy: -0.121 }, HintCut{ t: 1.229, a: 1, ia: 1, b: 0, ib: 8, dx: -0.753, dy: 0.658 }, ], // màn 70 robust 7/7
-	[HintCut{ t: 2.921, a: 0, ia: 2, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 71 robust 6/7
-	[HintCut{ t: 1.967, a: 0, ia: 2, b: 1, ib: 1, dx: 0.997, dy: -0.075 }, ], // màn 72 robust 5/7
-	[HintCut{ t: 4.829, a: 0, ia: 11, b: 0, ib: 9, dx: 1.000, dy: 0.000 }, HintCut{ t: 7.396, a: 1, ia: 10, b: 1, ib: 9, dx: 1.000, dy: 0.000 }, ], // màn 73 robust 7/7
-	[HintCut{ t: 4.696, a: 1, ia: 6, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 8.067, a: 0, ia: 8, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 74 robust 5/7
-	[HintCut{ t: 4.254, a: 1, ia: 6, b: 1, ib: 3, dx: 1.000, dy: 0.000 }, HintCut{ t: 6.117, a: 0, ia: 6, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 75 robust 7/7
-	[HintCut{ t: 1.863, a: 2, ia: 2, b: 2, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 76 robust 7/7
-	[HintCut{ t: 1.613, a: 1, ia: 8, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 3.521, a: 0, ia: 12, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 77 robust 7/7
-	[HintCut{ t: 4.421, a: 0, ia: 9, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 78 robust 3/7
-	[HintCut{ t: 4.971, a: 1, ia: 4, b: 1, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 79 robust 5/7
-	[HintCut{ t: 4.000, a: 1, ia: 6, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 6.542, a: 2, ia: 1, b: 2, ib: 11, dx: 1.000, dy: 0.000 }, ], // màn 80 robust 7/7
-	[HintCut{ t: 3.446, a: 0, ia: 2, b: 0, ib: 11, dx: 1.000, dy: 0.000 }, ], // màn 81 robust 3/7
-	[HintCut{ t: 3.125, a: 0, ia: 4, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 82 robust 4/7
-	[HintCut{ t: 0.667, a: 0, ia: 14, b: 1, ib: 6, dx: 0.724, dy: -0.690 }, ], // màn 83 robust 7/7
-	[HintCut{ t: 3.354, a: 1, ia: 9, b: 0, ib: 7, dx: -0.982, dy: -0.189 }, ], // màn 84 robust 7/7
-	[HintCut{ t: 0.950, a: 0, ia: 7, b: 3, ib: 7, dx: 1.000, dy: 0.007 }, ], // màn 85 robust 7/7
-	[HintCut{ t: 1.046, a: 0, ia: 11, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 86 robust 7/7
-	[HintCut{ t: 4.383, a: 1, ia: 3, b: 1, ib: 3, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.162, a: 0, ia: 9, b: 0, ib: 11, dx: 1.000, dy: 0.000 }, ], // màn 87 robust 7/7
-	[HintCut{ t: 2.892, a: 0, ia: 7, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 88 robust 7/7
-	[HintCut{ t: 4.550, a: 1, ia: 4, b: 0, ib: 8, dx: -0.951, dy: 0.310 }, HintCut{ t: 7.837, a: 2, ia: 3, b: 2, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 89 robust 7/7
-	[HintCut{ t: 3.725, a: 2, ia: 3, b: 1, ib: 2, dx: -0.986, dy: -0.168 }, HintCut{ t: 5.712, a: 0, ia: 8, b: 3, ib: 3, dx: 0.975, dy: -0.220 }, ], // màn 90 robust 7/7
-	[HintCut{ t: 2.329, a: 0, ia: 6, b: 1, ib: 4, dx: 0.987, dy: -0.160 }, ], // màn 91 robust 4/7
-	[HintCut{ t: 5.079, a: 0, ia: 7, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 92 robust 6/7
-	[HintCut{ t: 1.863, a: 0, ia: 8, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 93 robust 7/7
-	[HintCut{ t: 4.975, a: 1, ia: 3, b: 0, ib: 5, dx: -0.992, dy: 0.126 }, ], // màn 94 robust 5/7
-	[HintCut{ t: 4.800, a: 5, ia: 6, b: 3, ib: 6, dx: -1.000, dy: -0.019 }, HintCut{ t: 5.508, a: 0, ia: 11, b: 2, ib: 10, dx: 0.998, dy: -0.061 }, ], // màn 95 robust 7/7
-	[HintCut{ t: 0.787, a: 0, ia: 3, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 96 robust 5/7
-	[HintCut{ t: 3.071, a: 0, ia: 7, b: 1, ib: 9, dx: 0.990, dy: 0.144 }, ], // màn 97 robust 3/7
-	[HintCut{ t: 1.146, a: 0, ia: 8, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 98 robust 3/7
-	[HintCut{ t: 1.950, a: 0, ia: 6, b: 1, ib: 12, dx: 0.918, dy: 0.397 }, HintCut{ t: 4.471, a: 2, ia: 7, b: 2, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 99 robust 7/7
-	[HintCut{ t: 4.517, a: 1, ia: 10, b: 0, ib: 11, dx: -0.998, dy: 0.055 }, HintCut{ t: 6.558, a: 2, ia: 1, b: 2, ib: 3, dx: 1.000, dy: 0.000 }, HintCut{ t: 7.783, a: 3, ia: 6, b: 3, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 100 robust 7/7
+	[HintCut{ t: 4.983, a: 1, ia: 3, b: 0, ib: 8, dx: -0.913, dy: 0.407 }, ], // màn 1 robust 26/26 r11=11/11
+	[HintCut{ t: 4.292, a: 0, ia: 8, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 2 robust 26/26 r11=11/11
+	[HintCut{ t: 4.142, a: 1, ia: 4, b: 1, ib: 4, dx: 1.000, dy: 0.000 }, HintCut{ t: 7.883, a: 0, ia: 3, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 3 robust 26/26 r11=11/11
+	[HintCut{ t: 1.288, a: 0, ia: 10, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 4 robust 26/26 r11=11/11
+	[HintCut{ t: 1.625, a: 0, ia: 2, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 5 robust 26/26 r11=11/11
+	[HintCut{ t: 1.138, a: 0, ia: 5, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 6 robust 26/26 r11=11/11
+	[HintCut{ t: 1.017, a: 0, ia: 8, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 7 robust 26/26 r11=11/11
+	[HintCut{ t: 3.325, a: 1, ia: 8, b: 1, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 8 robust 26/26 r11=11/11
+	[HintCut{ t: 3.400, a: 1, ia: 3, b: 1, ib: 9, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.087, a: 0, ia: 10, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 9 robust 26/26 r11=11/11
+	[HintCut{ t: 3.367, a: 2, ia: 3, b: 0, ib: 10, dx: -0.936, dy: 0.351 }, ], // màn 10 robust 26/26 r11=11/11
+	[HintCut{ t: 3.387, a: 1, ia: 4, b: 0, ib: 6, dx: -0.997, dy: 0.073 }, ], // màn 11 robust 26/26 r11=11/11
+	[HintCut{ t: 1.513, a: 1, ia: 2, b: 1, ib: 4, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.104, a: 0, ia: 9, b: 0, ib: 10, dx: 1.000, dy: 0.000 }, ], // màn 12 robust 26/26 r11=11/11
+	[HintCut{ t: 4.179, a: 0, ia: 4, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 13 robust 26/26 r11=11/11
+	[HintCut{ t: 1.137, a: 0, ia: 2, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 14 robust 26/26 r11=11/11
+	[HintCut{ t: 0.742, a: 0, ia: 3, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, HintCut{ t: 1.383, a: 1, ia: 9, b: 1, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 15 robust 26/26 r11=11/11
+	[HintCut{ t: 4.225, a: 0, ia: 3, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 16 robust 26/26 r11=11/11
+	[HintCut{ t: 2.942, a: 1, ia: 6, b: 2, ib: 2, dx: 0.919, dy: -0.395 }, HintCut{ t: 6.612, a: 0, ia: 2, b: 3, ib: 5, dx: 0.995, dy: 0.101 }, ], // màn 17 robust 26/26 r11=11/11
+	[HintCut{ t: 2.317, a: 0, ia: 3, b: 0, ib: 9, dx: 1.000, dy: 0.000 }, HintCut{ t: 3.912, a: 1, ia: 5, b: 1, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 18 robust 26/26 r11=11/11
+	[HintCut{ t: 4.254, a: 0, ia: 7, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 19 robust 18/26 r11=7/11
+	[HintCut{ t: 4.971, a: 3, ia: 8, b: 0, ib: 5, dx: -0.994, dy: -0.112 }, ], // màn 20 robust 26/26 r11=11/11
+	[HintCut{ t: 2.017, a: 0, ia: 5, b: 1, ib: 8, dx: 0.982, dy: 0.188 }, ], // màn 21 robust 26/26 r11=11/11
+	[HintCut{ t: 3.517, a: 0, ia: 11, b: 0, ib: 12, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.804, a: 1, ia: 5, b: 1, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 22 robust 26/26 r11=11/11
+	[HintCut{ t: 3.292, a: 0, ia: 9, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 23 robust 22/26 r11=9/11
+	[HintCut{ t: 4.550, a: 0, ia: 6, b: 1, ib: 7, dx: 0.997, dy: 0.082 }, HintCut{ t: 7.021, a: 1, ia: 1, b: 1, ib: 9, dx: 1.000, dy: 0.000 }, ], // màn 24 robust 25/26 r11=11/11
+	[HintCut{ t: 2.600, a: 0, ia: 7, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.775, a: 2, ia: 7, b: 2, ib: 7, dx: 1.000, dy: 0.000 }, HintCut{ t: 7.346, a: 1, ia: 6, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 25 robust 24/26 r11=10/11
+	[HintCut{ t: 1.608, a: 0, ia: 1, b: 1, ib: 7, dx: 0.915, dy: 0.404 }, HintCut{ t: 2.742, a: 2, ia: 7, b: 2, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 26 robust 26/26 r11=11/11
+	[HintCut{ t: 2.083, a: 0, ia: 14, b: 0, ib: 12, dx: 1.000, dy: 0.000 }, ], // màn 27 robust 26/26 r11=11/11
+	[HintCut{ t: 4.750, a: 1, ia: 3, b: 1, ib: 6, dx: 1.000, dy: 0.000 }, HintCut{ t: 8.242, a: 0, ia: 6, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 28 robust 24/26 r11=10/11
+	[HintCut{ t: 4.817, a: 1, ia: 3, b: 1, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 29 robust 24/26 r11=10/11
+	[HintCut{ t: 4.212, a: 1, ia: 8, b: 0, ib: 10, dx: -0.798, dy: 0.603 }, HintCut{ t: 5.471, a: 2, ia: 3, b: 3, ib: 14, dx: 0.584, dy: 0.811 }, ], // màn 30 robust 26/26 r11=11/11
+	[HintCut{ t: 5.017, a: 0, ia: 1, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 31 robust 22/26 r11=9/11
+	[HintCut{ t: 2.538, a: 0, ia: 8, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.058, a: 1, ia: 7, b: 1, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 32 robust 20/26 r11=8/11
+	[HintCut{ t: 3.546, a: 0, ia: 11, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 33 robust 20/26 r11=8/11
+	[HintCut{ t: 2.650, a: 2, ia: 5, b: 2, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 6.079, a: 0, ia: 3, b: 1, ib: 2, dx: 0.995, dy: -0.096 }, ], // màn 34 robust 24/26 r11=10/11
+	[HintCut{ t: 3.612, a: 2, ia: 1, b: 2, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 7.650, a: 1, ia: 10, b: 0, ib: 6, dx: -0.899, dy: -0.438 }, ], // màn 35 robust 26/26 r11=11/11
+	[HintCut{ t: 4.725, a: 2, ia: 6, b: 1, ib: 7, dx: -0.993, dy: 0.119 }, HintCut{ t: 8.446, a: 0, ia: 9, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 36 robust 22/26 r11=9/11
+	[HintCut{ t: 6.017, a: 0, ia: 6, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 37 robust 16/26 r11=6/11
+	[HintCut{ t: 2.675, a: 2, ia: 4, b: 0, ib: 4, dx: -1.000, dy: -0.022 }, ], // màn 38 robust 26/26 r11=11/11
+	[HintCut{ t: 3.608, a: 0, ia: 8, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 39 robust 26/26 r11=11/11
+	[HintCut{ t: 2.354, a: 2, ia: 1, b: 0, ib: 1, dx: -1.000, dy: 0.000 }, ], // màn 40 robust 26/26 r11=11/11
+	[HintCut{ t: 1.479, a: 0, ia: 7, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 4.275, a: 1, ia: 8, b: 1, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 41 robust 26/26 r11=11/11
+	[HintCut{ t: 2.400, a: 0, ia: 9, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 42 robust 24/26 r11=10/11
+	[HintCut{ t: 2.421, a: 0, ia: 6, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 43 robust 24/26 r11=10/11
+	[HintCut{ t: 3.425, a: 0, ia: 3, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 44 robust 26/26 r11=11/11
+	[HintCut{ t: 0.562, a: 2, ia: 10, b: 1, ib: 4, dx: -0.775, dy: -0.632 }, HintCut{ t: 2.292, a: 0, ia: 1, b: 3, ib: 1, dx: 1.000, dy: -0.001 }, ], // màn 45 robust 26/26 r11=11/11
+	[HintCut{ t: 3.117, a: 0, ia: 6, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 46 robust 20/26 r11=8/11
+	[HintCut{ t: 0.625, a: 0, ia: 3, b: 2, ib: 3, dx: 1.000, dy: 0.006 }, ], // màn 47 robust 26/26 r11=11/11
+	[HintCut{ t: 4.837, a: 1, ia: 10, b: 0, ib: 2, dx: -0.896, dy: -0.445 }, ], // màn 48 robust 26/26 r11=11/11
+	[HintCut{ t: 4.846, a: 0, ia: 4, b: 2, ib: 2, dx: 0.988, dy: -0.154 }, ], // màn 49 robust 26/26 r11=11/11
+	[HintCut{ t: 3.450, a: 0, ia: 9, b: 0, ib: 11, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.804, a: 2, ia: 2, b: 1, ib: 7, dx: -0.581, dy: 0.814 }, HintCut{ t: 9.587, a: 3, ia: 8, b: 3, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 50 robust 25/26 r11=11/11
+	[HintCut{ t: 4.937, a: 2, ia: 2, b: 0, ib: 2, dx: -1.000, dy: -0.006 }, ], // màn 51 robust 26/26 r11=11/11
+	[HintCut{ t: 4.825, a: 0, ia: 2, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 52 robust 26/26 r11=11/11
+	[HintCut{ t: 0.796, a: 1, ia: 4, b: 0, ib: 4, dx: -1.000, dy: -0.001 }, ], // màn 53 robust 26/26 r11=11/11
+	[HintCut{ t: 4.729, a: 1, ia: 8, b: 1, ib: 7, dx: 1.000, dy: 0.000 }, HintCut{ t: 7.396, a: 0, ia: 8, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 54 robust 26/26 r11=11/11
+	[HintCut{ t: 1.967, a: 0, ia: 3, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.912, a: 2, ia: 7, b: 1, ib: 6, dx: -0.993, dy: -0.114 }, ], // màn 55 robust 26/26 r11=11/11
+	[HintCut{ t: 5.271, a: 0, ia: 3, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 56 robust 22/26 r11=9/11
+	[HintCut{ t: 1.942, a: 1, ia: 3, b: 1, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.146, a: 0, ia: 3, b: 2, ib: 10, dx: 0.947, dy: 0.321 }, ], // màn 57 robust 26/26 r11=11/11
+	[HintCut{ t: 4.517, a: 1, ia: 6, b: 0, ib: 13, dx: -0.866, dy: 0.501 }, ], // màn 58 robust 26/26 r11=11/11
+	[HintCut{ t: 1.400, a: 2, ia: 3, b: 0, ib: 9, dx: -0.931, dy: 0.366 }, HintCut{ t: 5.171, a: 3, ia: 9, b: 3, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 59 robust 26/26 r11=11/11
+	[HintCut{ t: 4.362, a: 3, ia: 1, b: 3, ib: 7, dx: 1.000, dy: 0.000 }, HintCut{ t: 6.158, a: 2, ia: 4, b: 2, ib: 9, dx: 1.000, dy: 0.000 }, HintCut{ t: 9.571, a: 1, ia: 1, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 11.162, a: 0, ia: 1, b: 0, ib: 8, dx: 1.000, dy: 0.000 }, ], // màn 60 robust 24/26 r11=10/11
+	[HintCut{ t: 4.046, a: 0, ia: 8, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 61 robust 26/26 r11=11/11
+	[HintCut{ t: 3.446, a: 0, ia: 8, b: 0, ib: 9, dx: 1.000, dy: 0.000 }, ], // màn 62 robust 20/26 r11=8/11
+	[HintCut{ t: 1.179, a: 0, ia: 1, b: 1, ib: 4, dx: 0.988, dy: 0.153 }, ], // màn 63 robust 26/26 r11=11/11
+	[HintCut{ t: 1.313, a: 1, ia: 2, b: 0, ib: 10, dx: -0.872, dy: 0.490 }, ], // màn 64 robust 24/26 r11=10/11
+	[HintCut{ t: 1.929, a: 1, ia: 2, b: 2, ib: 6, dx: 0.933, dy: 0.361 }, HintCut{ t: 3.862, a: 0, ia: 6, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 65 robust 20/26 r11=8/11
+	[HintCut{ t: 3.762, a: 3, ia: 3, b: 1, ib: 1, dx: -0.989, dy: -0.147 }, HintCut{ t: 4.875, a: 0, ia: 6, b: 0, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 66 robust 26/26 r11=11/11
+	[HintCut{ t: 3.004, a: 0, ia: 2, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 67 robust 20/26 r11=8/11
+	[HintCut{ t: 3.304, a: 1, ia: 4, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 68 robust 26/26 r11=11/11
+	[HintCut{ t: 3.821, a: 0, ia: 8, b: 1, ib: 6, dx: 0.978, dy: -0.207 }, ], // màn 69 robust 26/26 r11=11/11
+	[HintCut{ t: 4.742, a: 1, ia: 4, b: 0, ib: 1, dx: -0.952, dy: -0.305 }, HintCut{ t: 8.262, a: 2, ia: 8, b: 2, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 70 robust 26/26 r11=11/11
+	[HintCut{ t: 2.813, a: 0, ia: 7, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 71 robust 22/26 r11=9/11
+	[HintCut{ t: 4.100, a: 0, ia: 1, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.612, a: 1, ia: 4, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 72 robust 26/26 r11=11/11
+	[HintCut{ t: 0.996, a: 0, ia: 9, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, HintCut{ t: 1.938, a: 1, ia: 10, b: 1, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 73 robust 26/26 r11=11/11
+	[HintCut{ t: 4.950, a: 0, ia: 9, b: 0, ib: 10, dx: 1.000, dy: 0.000 }, HintCut{ t: 8.804, a: 1, ia: 10, b: 1, ib: 3, dx: 1.000, dy: 0.000 }, ], // màn 74 robust 18/26 r11=7/11
+	[HintCut{ t: 4.171, a: 1, ia: 3, b: 1, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 6.042, a: 0, ia: 9, b: 0, ib: 10, dx: 1.000, dy: 0.000 }, ], // màn 75 robust 22/26 r11=9/11
+	[HintCut{ t: 1.500, a: 2, ia: 4, b: 2, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 76 robust 26/26 r11=11/11
+	[HintCut{ t: 4.421, a: 0, ia: 9, b: 0, ib: 9, dx: 1.000, dy: 0.000 }, HintCut{ t: 8.375, a: 1, ia: 2, b: 1, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 77 robust 26/26 r11=11/11
+	[HintCut{ t: 2.525, a: 0, ia: 9, b: 1, ib: 8, dx: 0.999, dy: -0.038 }, ], // màn 78 robust 26/26 r11=11/11
+	[HintCut{ t: 3.304, a: 1, ia: 4, b: 1, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 79 robust 24/26 r11=10/11
+	[HintCut{ t: 4.037, a: 1, ia: 1, b: 0, ib: 4, dx: -0.946, dy: 0.323 }, HintCut{ t: 5.029, a: 2, ia: 7, b: 2, ib: 4, dx: 1.000, dy: 0.000 }, ], // màn 80 robust 20/26 r11=8/11
+	[HintCut{ t: 3.787, a: 0, ia: 6, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 81 robust 22/26 r11=9/11
+	[HintCut{ t: 3.942, a: 0, ia: 7, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 82 robust 22/26 r11=9/11
+	[HintCut{ t: 2.008, a: 1, ia: 4, b: 0, ib: 11, dx: -0.844, dy: 0.536 }, ], // màn 83 robust 26/26 r11=11/11
+	[HintCut{ t: 3.262, a: 1, ia: 3, b: 0, ib: 10, dx: -0.885, dy: 0.466 }, ], // màn 84 robust 22/26 r11=9/11
+	[HintCut{ t: 4.121, a: 2, ia: 6, b: 0, ib: 9, dx: -0.975, dy: 0.222 }, ], // màn 85 robust 26/26 r11=11/11
+	[HintCut{ t: 0.900, a: 0, ia: 5, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 86 robust 24/26 r11=10/11
+	[HintCut{ t: 2.738, a: 1, ia: 8, b: 2, ib: 11, dx: 0.979, dy: 0.206 }, HintCut{ t: 4.587, a: 0, ia: 12, b: 0, ib: 11, dx: 1.000, dy: 0.000 }, ], // màn 87 robust 26/26 r11=11/11
+	[HintCut{ t: 2.717, a: 0, ia: 2, b: 0, ib: 2, dx: 1.000, dy: 0.000 }, ], // màn 88 robust 26/26 r11=11/11
+	[HintCut{ t: 1.950, a: 1, ia: 4, b: 0, ib: 7, dx: -0.970, dy: 0.243 }, HintCut{ t: 5.721, a: 2, ia: 3, b: 2, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 89 robust 26/26 r11=11/11
+	[HintCut{ t: 2.792, a: 1, ia: 1, b: 3, ib: 1, dx: 1.000, dy: -0.002 }, HintCut{ t: 3.808, a: 0, ia: 11, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 90 robust 26/26 r11=11/11
+	[HintCut{ t: 4.529, a: 1, ia: 4, b: 1, ib: 2, dx: 1.000, dy: 0.000 }, HintCut{ t: 5.550, a: 0, ia: 11, b: 0, ib: 6, dx: 1.000, dy: 0.000 }, ], // màn 91 robust 26/26 r11=11/11
+	[HintCut{ t: 5.708, a: 0, ia: 3, b: 0, ib: 5, dx: 1.000, dy: 0.000 }, ], // màn 92 robust 20/26 r11=8/11
+	[HintCut{ t: 0.554, a: 1, ia: 5, b: 0, ib: 2, dx: -0.967, dy: -0.254 }, ], // màn 93 robust 26/26 r11=11/11
+	[HintCut{ t: 3.487, a: 0, ia: 9, b: 0, ib: 3, dx: 1.000, dy: 0.000 }, HintCut{ t: 6.071, a: 1, ia: 2, b: 1, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 94 robust 26/26 r11=11/11
+	[HintCut{ t: 3.096, a: 5, ia: 3, b: 3, ib: 3, dx: -1.000, dy: -0.009 }, HintCut{ t: 6.175, a: 2, ia: 7, b: 0, ib: 9, dx: -0.987, dy: 0.159 }, ], // màn 95 robust 26/26 r11=11/11
+	[HintCut{ t: 2.433, a: 0, ia: 8, b: 0, ib: 7, dx: 1.000, dy: 0.000 }, ], // màn 96 robust 20/26 r11=8/11
+	[HintCut{ t: 0.987, a: 1, ia: 12, b: 0, ib: 3, dx: -0.883, dy: -0.470 }, ], // màn 97 robust 26/26 r11=11/11
+	[HintCut{ t: 3.692, a: 0, ia: 7, b: 0, ib: 1, dx: 1.000, dy: 0.000 }, ], // màn 98 robust 20/26 r11=8/11
+	[HintCut{ t: 1.504, a: 1, ia: 8, b: 0, ib: 7, dx: -0.997, dy: -0.076 }, HintCut{ t: 4.575, a: 2, ia: 9, b: 2, ib: 10, dx: 1.000, dy: 0.000 }, ], // màn 99 robust 26/26 r11=11/11
+	[HintCut{ t: 4.775, a: 2, ia: 4, b: 1, ib: 9, dx: -0.864, dy: 0.503 }, HintCut{ t: 8.862, a: 0, ia: 10, b: 0, ib: 10, dx: 1.000, dy: 0.000 }, HintCut{ t: 12.137, a: 1, ia: 8, b: 3, ib: 7, dx: 0.996, dy: -0.087 }, HintCut{ t: 14.962, a: 3, ia: 1, b: 3, ib: 9, dx: 1.000, dy: 0.000 }, ], // màn 100 robust 22/26 r11=9/11
 ]

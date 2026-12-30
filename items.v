@@ -256,6 +256,13 @@ fn overlay_items(i int, lv Level) []Item {
 		if i == 65 {
 			reuse = it_shield // màn 66 rất chặt (1,6%): cổng dịch chuyển dùng lại phá đường rơi, khiên giữa màn cứu một lần rơi gai
 		}
+		// v1.5.3 kiểm hint 100 màn (lệch nhịp +-0,5s): màn 40/53/78/97 cửa sổ
+		// cắt chỉ ~+-0,1s dù đã nới hình học; item dùng lại cũ (nam châm/quạt/
+		// dù lượn/đảo trọng lực) không đỡ được đường rơi chính nên đổi đệm hơi
+		// đặt trên vùng nguy hiểm để đáp lệch vẫn an toàn.
+		if i == 39 || i == 52 || i == 77 || i == 96 {
+			reuse = it_cushion
+		}
 		if reuse == it_ice {
 			_, lw := land_center(lv)
 			if lw < 80 {
@@ -278,6 +285,9 @@ fn overlay_items(i int, lv Level) []Item {
 		}
 		if i == 65 || i == 89 {
 			out[out.len - 1] = Item{ kind: it_shield, x: 378, y: 760 }
+		}
+		if i == 39 || i == 52 || i == 77 || i == 96 {
+			out[out.len - 1] = Item{ kind: it_cushion, x: hazard_center(lv), y: ground_y, a: 96 }
 		}
 	}
 	return out

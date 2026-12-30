@@ -174,7 +174,7 @@ const levels_a = [
 	// 18: chung một thuyền nhanh + quạt trên hồ
 	Level{ who: [WhoDef{ kind: girl, x: 230 }, WhoDef{ kind: ninja, x: 526, y: 520 }], ropes: [RopeDef{ ax: 230, who: 0 }, RopeDef{ ax: 526, who: 1 }], water: [[f32(40), 716]], boats: [Boat{ x: 378, amp: 220, spd: 1.55 }], items: [Item{ kind: it_fan, x: 378, y: 890, a: 50, b: 243, c: 155 }], cuts: 2 },
 	// 19: KHIÊN BONG BÓNG mới — nhặt khiên, rơi hồ được nảy lên bờ
-	Level{ who: [WhoDef{ kind: girl, x: 378, swing: 40 }], ropes: [RopeDef{ ax: 378 }], water: [[f32(290), 630]], thorns: [[f32(0), 250], [f32(635), 685]], items: [Item{ kind: it_shield, x: 475, y: 725 }], text: 'New: Bubble shield — saves you once from water or thorns' },
+	Level{ who: [WhoDef{ kind: girl, x: 378, swing: 40 }], ropes: [RopeDef{ ax: 378 }], water: [[f32(310), 610]], thorns: [[f32(0), 230], [f32(655), 685]], items: [Item{ kind: it_shield, x: 475, y: 725 }], text: 'New: Bubble shield — saves you once from water or thorns' },
 	// 20: tổng hợp — thùng, chữ V, xe lăn, thuyền, lò xo + nam châm + khiên, chỉ 3 nhát
 	Level{ who: [WhoDef{ kind: crate, x: 160, y: 480 }, WhoDef{ kind: girl, x: 400, y: 560 }, WhoDef{ kind: ninja, x: 640, y: 600 }], ropes: [RopeDef{ ax: 160, who: 0, move: 60, spd: 1 }, RopeDef{ ax: 290, who: 1 }, RopeDef{ ax: 510, who: 1 }, RopeDef{ ax: 610, who: 2, move: 80, spd: 1.4 }], water: [[f32(105), 645]], boats: [Boat{ x: 470, amp: 105, spd: 1 }], items: [Item{ kind: it_spring, x: 208, y: ground_y, a: 370 }, Item{ kind: it_magnet, x: 400, y: 730 }, Item{ kind: it_shield, x: 615, y: 770 }], cuts: 3 },
 ]

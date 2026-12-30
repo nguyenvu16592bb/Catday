@@ -8,8 +8,8 @@ import velo.render
 // Bấm bật: màn đặt lại từ đầu để canh đúng nhịp, hiện panel chữ (thứ tự/thời
 // điểm cắt + cách dùng item của màn, theo ngôn ngữ) và đường cắt đứt nét bám
 // theo điểm dây của lời giải solver (hint_plans.v, sinh bằng tests/gen_hint.v,
-// đã kiểm chịu lệch nhịp +-0.3s). Đường chuyển xanh khi tới nhịp cắt; người
-// chơi vẫn tự vuốt, không tự thắng hộ. Bấm lần nữa ẩn gợi ý.
+// đã kiểm chịu lệch nhịp +-0.5s, cửa sổ xanh +-0,28s đúng vùng thắng thật;
+// bật gợi ý game chậm 0,8x cho dễ canh nhịp). Người chơi vẫn tự vuốt. Bấm lần nữa ẩn gợi ý.
 
 struct HintCut {
 	t  f32 // giây cắt tính từ đầu màn
@@ -327,7 +327,7 @@ fn (mut g GameController) update_hint() {
 	if g.hint_step < plan.len {
 		c := plan[g.hint_step]
 		g.hint_x0, g.hint_y0, g.hint_x1, g.hint_y1 = g.guide_for(c)
-		g.hint_ready = math.abs(g.sim.time - c.t) <= 0.35 && g.over == 0
+		g.hint_ready = math.abs(g.sim.time - c.t) <= 0.28 && g.over == 0
 		g.hint_t_left = c.t - g.sim.time
 	} else {
 		g.hint_ready = false

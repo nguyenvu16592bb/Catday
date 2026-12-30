@@ -668,6 +668,9 @@ pub fn (mut g GameController) update(dt0 f32) {
 		return
 	}
 	mut k := f32(1)
+	if g.hint_on {
+		k = 0.8 // bật gợi ý: chậm nhịp 0,8x cho dễ canh đường xanh (plan tính theo sim.time)
+	}
 	if g.slow > 0 { // khựng nhẹ khi dây đứt
 		g.slow -= dt
 		k = 0.25
