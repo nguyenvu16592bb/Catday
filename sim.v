@@ -221,6 +221,45 @@ fn (s &Sim) in_zone(z [][]f32, x f32) bool {
 	return false
 }
 
+// visual_half: nửa bề ngang thân vẽ (người gồm đuôi/tay, thùng gồm góc) để xét vắt mép hồ.
+fn visual_half(kind int) f32 {
+	return if kind == crate { f32(52) } else { f32(34) }
+}
+
+// snap_into_water: tâm đã trong hồ mà thân còn vắt mép đất thì đưa hẳn vào trong hồ,
+// tránh vẽ nửa thân trên đất nửa thân dưới nước bị bờ/nước trước cắt dọc.
+fn snap_into_water(z [][]f32, x f32, half f32) f32 {
+	for q in z {
+		if x > q[0] && x < q[1] {
+			if q[1] - q[0] <= half * 2 {
+				return (q[0] + q[1]) / 2
+			}
+			if q[0] > 0 && x - q[0] < half {
+				return q[0] + half
+			}
+			if q[1] < 756 && q[1] - x < half {
+				return q[1] - half
+			}
+			return x
+		}
+	}
+	return x
+}
+
+// snap_onto_land: tâm trên đất mà thân lấn qua mép hồ thì lùi hẳn lên bờ,
+// nhân vật đứng trọn trên đất, không nửa người treo trên mặt nước.
+fn snap_onto_land(z [][]f32, x f32, half f32) f32 {
+	for q in z {
+		if q[0] > 0 && x <= q[0] && x + half > q[0] {
+			return q[0] - half
+		}
+		if q[1] < 756 && x >= q[1] && x - half < q[1] {
+			return q[1] + half
+		}
+	}
+	return x
+}
+
 // step: tích luỹ thời gian thật, chạy các bước cố định 120 Hz (mỗi bước 2 substep 240 Hz),
 // phần dư để nội suy vị trí vẽ. Máy 60/90/120 Hz đều cho cùng quỹ đạo, không giật.
 fn (mut s Sim) step(dt f32) {
@@ -485,6 +524,8 @@ fn (mut s Sim) move_body(i int, h f32) {
 		b.vx *= 0.985
 		b.x += b.vx * h
 		b.y += b.vy * h
+		// trôi trong hồ không vắt mép bờ: thân ngập trọn trong nước
+		b.x = snap_into_water(s.lv.water, b.x, visual_half(b.kind))
 		return
 	}
 	if b.st != .fall {
@@ -586,6 +627,10 @@ fn (mut s Sim) move_body(i int, h f32) {
 	}
 	if now >= ground_y {
 		if s.in_zone(s.lv.water, b.x) {
+			// rơi sát mép: vào hẳn trong hồ trước khi splash/ngập, không vắt nửa đất nửa nước
+			b.x = snap_into_water(s.lv.water, b.x, visual_half(b.kind))
+			b.px = b.x
+			b.ox = b.x
 			if b.kind == crate {
 				s.events << Event{'splash', b.x, ground_y, i}
 				s.land(i, ground_y + 62, false)
@@ -606,6 +651,13 @@ fn (mut s Sim) move_body(i int, h f32) {
 			b.t = 0
 			s.events << Event{'ouch', b.x, ground_y - 30, i}
 			return
+		}
+		// tiếp đất sát mép hồ: lùi hẳn lên bờ (trừ khi chỗ lùi là bụi gai)
+		nx := snap_onto_land(s.lv.water, b.x, visual_half(b.kind))
+		if nx != b.x && !s.in_zone(s.lv.thorns, nx) {
+			b.x = nx
+			b.px = b.x
+			b.ox = b.x
 		}
 		s.land_or_bounce(i, ground_y, true)
 	}

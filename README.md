@@ -88,3 +88,11 @@ thắng màn 1, cắt rơi hồ màn 3 splash/wet, 0 pageerror.
   Cần `v.mod` khai `dependencies: ['locale']` để V tìm module trong project.
 - Cài đặt (nút trong menu chọn màn): ngôn ngữ, thanh âm lượng Nhạc nền riêng, Âm thanh riêng
   (kéo/tap, áp ngay, lưu `music_vol`/`sfx_vol`), bật/tắt Hiệu ứng hạt.
+
+## v1.4.1 — Sửa nhân vật đè nửa nước nửa đất ở mép hồ
+
+- Tiếp đất sát mép hồ: tâm trên đất thì lùi hẳn lên bờ, thân đứng trọn trên đất;
+  rơi vào hồ sát mép: vào hẳn trong hồ rồi mới splash/ngập, trôi trong nước cũng
+  không vắt mép bờ. Hết cảnh nửa thân trên đất nửa thân dưới nước bị bờ cắt dọc.
+- Kiểm: thả rơi 4 vị trí sát hai mép hồ màn 2 (x 238/262/494/518 -> 216/284/472/540),
+  solver 100/100 màn, physics 10/10, locale/âm thanh 16 PASS, 0 pageerror.
