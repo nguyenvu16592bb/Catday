@@ -32,39 +32,35 @@ for y in range(480):
     for x in range(256): px[x,y]=c+(a,)
 im.save(S+'water_front.png')
 open(S+'water_front.png.meta','w').write(open(S+'water.png.meta').read().replace('sp_water','sp_water_front'))
-# --- banks: curved shore, grass cap + dirt slope + foam edge ---
-palettes=[ # grass, dirt, dirt_dark, outline
- ((137,188,52),(194,132,77),(166,103,59),(122,75,38)),
- ((183,154,52),(190,124,80),(148,84,58),(132,72,51)),
- ((79,154,69),(169,133,86),(131,96,57),(116,83,49)),
- ((59,111,116),(78,74,120),(58,54,97),(50,46,85)),
- ((207,227,240),(143,162,184),(108,128,152),(95,114,138)),
+# --- banks: STRAIGHT vertical shore edge (v1.3.2, user: "mép nước bo thẳng liền ko cong") ---
+# Displayed 80x240 centred at (pond_edge-18, ground_y+120): image x=232 maps
+# exactly onto the pond edge, image y=0 at ground_y. Dirt wall is a straight
+# vertical line at x=232 from the grass line down; top stays transparent so
+# the ground grass shows through seamlessly; foam dashes sit in the water.
+palettes=[ # grass, dirt, dirt_dark, outline (sampled from ground*.png)
+ ((168,217,72),(194,132,77),(166,103,59),(122,75,38)),
+ ((220,185,74),(185,119,79),(148,84,58),(110,62,42)),
+ ((124,196,90),(169,133,86),(131,96,57),(100,72,42)),
+ ((84,148,154),(78,74,120),(58,54,97),(42,40,72)),
+ ((255,255,255),(143,162,184),(108,128,152),(84,102,126)),
 ]
+EDGE=232
 for idx,(grass,dirt,dark,out) in enumerate(palettes):
     W,H=320,720; ss=2
     im=Image.new('RGBA',(W*ss,H*ss),(0,0,0,0)); d=ImageDraw.Draw(im,'RGBA')
-    # shore curve: x edge from top-right sweeping left-down (water on right)
-    def edge(y): return (W*0.98 - W*0.58*(y/H)**2.0)*ss
-    poly=[(0,0)]+[(edge(y),y*ss) for y in range(0,H+1,10)]+[(0,H*ss)]
-    d.polygon(poly,fill=dirt+(255,))
-    # darker lower dirt
-    poly2=[(0,H*0.52*ss)]+[(edge(y),y*ss) for y in range(int(H*0.52),H+1,10)]+[(0,H*ss)]
-    d.polygon(poly2,fill=dark+(255,))
-    # grass cap with scalloped bottom
-    pts=[]
-    for x in range(0,int(W*0.95),6):
-        pts.append((x*ss,(64+20*abs(math.sin(x/34)))*ss))
-    d.polygon([(0,0),(W*0.98*ss,0)]+pts[::-1]+[(0,64*ss)],fill=grass+(255,))
-    # outline along shore + foam dashes just right of edge in water
-    shore=[(edge(y),y*ss) for y in range(0,H+1,8)]
-    d.line(shore,fill=out+(255,),width=7*ss,joint='curve')
-    for y in range(70,H-40,64):
-        x=edge(y)/ss
-        d.arc([(x+4)*ss,(y-10)*ss,(x+52)*ss,(y+16)*ss],90,270,fill=(240,252,255,200),width=6*ss)
-    # dirt speckles
-    for cx,cy,r in [(60,300,10),(110,430,13),(50,560,11),(140,620,9)]:
-        d.ellipse([(cx-r)*ss,(cy-r//2)*ss,(cx+r)*ss,(cy+r//2)*ss],fill=dark+(160,))
+    # straight dirt wall: smooth light->dark gradient, no hard horizontal seam
+    for yy in range(100,H):
+        t=min(1,max(0,(yy-280)/220)); t=t*t*(3-2*t)
+        d.rectangle([0,yy*ss,EDGE*ss,(yy+1)*ss],fill=lerp(dirt,dark,t)+(255,))
+    # vertical outline exactly on the pond edge, full height of the wall
+    d.line([(EDGE*ss,100*ss),(EDGE*ss,H*ss)],fill=out+(255,),width=6*ss)
+    # thin light rim just inside the edge so the wall reads as one block
+    d.line([((EDGE-7)*ss,104*ss),((EDGE-7)*ss,H*ss)],fill=(255,255,255,46),width=5*ss)
+    # no foam dashes: clean straight edge
+    # dirt speckles (away from edge)
+    for cx,cy,r in [(60,300,10),(120,430,13),(50,560,11),(150,620,9),(90,200,8)]:
+        d.ellipse([(cx-r)*ss,(cy-r//2)*ss,(cx+r)*ss,(cy+r//2)*ss],fill=dark+(150,))
     im=im.resize((W,H),Image.LANCZOS)
     name='bank.png' if idx==0 else f'bank{idx+1}.png'
     im.save(S+name)
-print('ok')
+print('ok straight banks')

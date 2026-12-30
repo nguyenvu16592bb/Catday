@@ -61,9 +61,18 @@ Lớp tương đương trong `sim.v`:
   FPS ~60, **0 pageerror**. Ảnh ở `shots/`, GIF `shots/cat-day-v13.gif`.
 - Chưa kiểm trên điện thoại thật, chưa đẩy GitHub. Zip giao không chứa khóa ký `.jks`/mật khẩu.
 
-## v1.3.1 — Sửa mép nước (2026-12-30)
+## v1.3.1 — Sửa mép nước (2026-12-30, local chưa đẩy)
 Lỗi cũ: hộp nước cắt thẳng đáy/mép dọc, hai lớp nước lệch 36px tạo sóng đôi,
 dải đất hở trên mặt nước. Sửa: vẽ lại `water.png` sóng bọt mềm căn mặt nước
 ngang `ground_y`, kéo nước dưới bờ xuống đáy màn (hết đáy cắt), lớp trước
 `water_front.png` chỉ nhuộm mờ chân/thuyền không vẽ lại sóng, bờ `bank*.png`
 5 vùng vẽ lại cong dốc cỏ khớp mặt đất + bọt mép bờ. Giữ 100 màn/save.
+
+## v1.3.2 — Mép nước thẳng liền, không cong (2026-12-30, local chưa đẩy)
+Theo user "Mép nước bo thẳng liền ko cong": bỏ bờ dốc cong v1.3.1. Nước vẽ
+đúng biên hồ q[0]..q[1] (không nới +70 dưới bờ), mép dọc thẳng đứng liền
+khối từ mặt sóng mềm ngang ground_y xuống đáy màn; bờ `bank*.png` 5 vùng
+vẽ lại tường đất thẳng đứng đúng biên hồ, gradient đất không bậc ngang,
+phần trên trong suốt cho cỏ mặt đất hiện qua liền mạch, bỏ vạch bọt mép bờ.
+Giữ 100 màn/save/particle/vật lý. Kiểm: chụp cận màn 2/4/22/42/62/82,
+thắng màn 1, cắt rơi hồ màn 3 splash/wet, 0 pageerror.

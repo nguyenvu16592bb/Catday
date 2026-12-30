@@ -280,11 +280,10 @@ fn (mut g GameController) load_level(i int) {
 		root.add_child(mut g.parts_n)
 	}
 	mut stage := g.stage
-	// nước sau người: mặt sóng ngang ground_y, kéo dưới bờ và xuống đáy màn
-	// (không còn hộp nước cắt thẳng đáy/mép như bản cũ)
+	// nước sau người: mép dọc THẲNG liền đúng biên hồ q[0]..q[1] (không cong,
+	// không nới rộng dưới bờ), mặt sóng mềm ngang ground_y, kéo xuống đáy màn
 	for q in lv.water {
-		wide := q[1] - q[0] + 70
-		mut n := g.img(mut stage, 'water', (q[0] + q[1]) / 2, ground_y + 252, wide, 520)
+		mut n := g.img(mut stage, 'water', (q[0] + q[1]) / 2, ground_y + 238, q[1] - q[0], 520)
 		if mut sp := n.get_component[render.Sprite]() {
 			sp.draw_mode = 'sliced'
 			sp.border_top = 76
@@ -392,7 +391,7 @@ fn (mut g GameController) load_level(i int) {
 	for q in lv.water {
 		// lớp nước trước chỉ nhuộm chân người/đáy thuyền, mờ dần ở trên,
 		// không vẽ lại đường sóng (bản cũ lệch 36px tạo sóng đôi)
-		mut n := g.img(mut front, 'water_front', (q[0] + q[1]) / 2, ground_y + 264, q[1] - q[0] + 70, 480)
+		mut n := g.img(mut front, 'water_front', (q[0] + q[1]) / 2, ground_y + 252, q[1] - q[0], 480)
 		if mut sp := n.get_component[render.Sprite]() {
 			sp.draw_mode = 'sliced'
 			sp.border_top = 96
@@ -403,7 +402,7 @@ fn (mut g GameController) load_level(i int) {
 			}
 		}
 		g.waves << n
-		// bờ cong rộng che mép dọc của nước, cỏ khớp mặt đất
+		// bờ thẳng đứng liền khối đúng biên hồ, cỏ mặt đất hiện qua phần trên
 		if q[0] > 0 {
 			g.img(mut front, 'bank' + if g.world > 0 { '${g.world + 1}' } else { '' }, q[0] - 18, ground_y + 120, 80, 240)
 		}
@@ -1018,7 +1017,7 @@ fn (mut g GameController) place(dt f32) {
 		b.rotation = 1.6 * f32(math.sin(g.time * 1.6))
 	}
 	for i, mut n in g.waves {
-		n.position.y = ground_y + 264 + 1.6 * f32(math.sin(g.time * 2.2 + f32(i)))
+		n.position.y = ground_y + 252 + 1.6 * f32(math.sin(g.time * 2.2 + f32(i)))
 	}
 	for i in 0 .. g.plats.len {
 		p := s.lv.plats[i]
