@@ -108,6 +108,26 @@ pub mut:
 	sfx_pct    &render.Label = unsafe { nil } @['hide']
 	level_label &render.Label = unsafe { nil } @['hide']
 	hint_label  &render.Label = unsafe { nil } @['hide']
+	// gợi ý qua màn v1.5.2 (hint.v)
+	hint_on     bool @['hide']
+	hint_step   int  @['hide']
+	hint_ready  bool @['hide'] // đường gợi ý đang xanh: vuốt ngay
+	hint_t_left f32  @['hide']
+	hint_x0     f32  @['hide']
+	hint_y0     f32  @['hide']
+	hint_x1     f32  @['hide']
+	hint_y1     f32  @['hide']
+	hint_btn_x  f32  @['hide']
+	hint_btn_y  f32  @['hide']
+	hint_plan_len int @['hide']
+	hint_panel  &core.Node = unsafe { nil } @['hide']
+	hint_btn_panel &render.Panel = unsafe { nil } @['hide']
+	hint_nums   []&core.Node @['hide']
+	hint_num_labels []&core.Node @['hide']
+	hint_step_labels []&render.Label @['hide']
+	hint_step_texts []string @['hide']
+	hint_step_of []int @['hide']
+	hint_shown_step int = -1 @['hide']
 }
 
 fn (mut g GameController) rnd(a f32, b f32) f32 {
@@ -158,6 +178,9 @@ pub fn (mut g GameController) start() {
 	mut ln := core.Node.new('Line')
 	g.line = ln.add_component(&LinePainter{ ring: g.texture('ring') })
 	root.add_child(mut ln)
+	mut hn := core.Node.new('HintLine')
+	hn.add_component(&HintPainter{ game: g })
+	root.add_child(mut hn)
 	g.hud = core.Node.new('Hud')
 	root.add_child(mut g.hud)
 	g.parts = new_particles()
@@ -266,6 +289,9 @@ fn (mut g GameController) load_level(i int) {
 	g.over_t = 0
 	g.drag = false
 	g.hint = 0
+	g.hint_step = 0
+	g.hint_ready = false
+	g.hint_panel = unsafe { nil }
 	g.line.alpha = 0
 	g.line.flash = 0
 	g.actors.clear()
@@ -472,6 +498,7 @@ fn (mut g GameController) load_level(i int) {
 			g.hint_label = g.label(mut hud, txt, 378, top + 116, if txt.runes().len > 57 { 23 } else if txt.runes().len > 40 { 26 } else { 32 }, 'center')
 		}
 	}
+	g.build_hint_ui()
 	if g.music {
 		g.play_music()
 	}
@@ -590,8 +617,10 @@ fn (mut g GameController) press(list []Btn, p core.Vec2) bool {
 			'prev' { g.open_menu(g.page - 1) }
 			'next' { g.open_menu(g.page + 1) }
 			'settings' { g.open_settings() }
+			'hint' { g.toggle_hint() }
 			else {
 				i := b.id[2..].int()
+				g.hint_on = false
 				mut st := g.scene().store
 				st.set_int('level', i)
 				g.close_menu()
@@ -649,6 +678,7 @@ pub fn (mut g GameController) update(dt0 f32) {
 	}
 	g.sim.events.clear()
 	g.place(dt)
+	g.update_hint()
 	g.run_fx(dt)
 	g.emit_ambient(dt)
 	g.line.flash = f32(fmax(0, g.line.flash - dt * 4))
@@ -702,6 +732,7 @@ pub fn (mut g GameController) update(dt0 f32) {
 				st.set_int('open', next)
 			}
 			last := g.level == level_count - 1
+			g.hint_on = false
 			g.load_level(next)
 			if last {
 				g.open_menu(4)
@@ -808,7 +839,7 @@ fn (mut g GameController) handle_input(dt f32) {
 		return
 	}
 	// chưa chạm: đường gợi ý như trong ảnh
-	if lv.hint.len == 4 && g.sim.used == 0 && g.over == 0 {
+	if lv.hint.len == 4 && g.sim.used == 0 && g.over == 0 && !g.hint_on {
 		g.hint += dt
 		if g.hint >= 0 {
 			g.line.x0 = lv.hint[0]

@@ -165,3 +165,17 @@ Kiểm chứng candidate: solver cùng seed 100/100 màn còn lời giải; màn
 `tests/check_physics.v` 53 PASS, locale/âm thanh 16 PASS, headless 390x844 vuốt
 thắng màn 1, màn 4 lò xo và màn đã sửa (39/62), khổ 320 hint es không tràn,
 0 pageerror. Chưa kiểm điện thoại thật, chưa đẩy GitHub.
+
+## v1.5.2 — Button gợi ý qua màn (2026-12-30, local chưa đẩy)
+
+- Nút bóng đèn góc dưới phải trong màn chơi (neo theo góc màn hình thật +
+  safe inset, khổ 320-412 không che nhân vật/nút khác). Bấm bật: màn đặt lại
+  từ đầu để canh đúng nhịp; panel góc dưới trái hiện thứ tự/thời điểm cắt +
+  cách dùng item của màn (vi/en/es theo velo-locale); đường cắt đứt nét bám
+  điểm dây, số thứ tự từng bước, bước sau mờ, đường chuyển xanh khi tới nhịp
+  cắt (thả tay lúc xanh). Bấm lần nữa ẩn; qua màn khác tự tắt, thua/chơi lại
+  cùng màn giữ gợi ý. Không tự thắng hộ — người chơi vẫn tự vuốt.
+- Lời giải 100 màn ở `hint_plans.v`, sinh bằng `tests/gen_hint.v`: solver
+  ngẫu nhiên như `check_solve.v`, giữ lời giải vuốt theo đường gợi ý bám dây
+  vẫn thắng khi lệch nhịp +-0.3s. Kiểm: `tests/hint_play.mjs` vuốt theo gợi ý
+  thắng màn khó 57/74/90 + khổ 320, 0 pageerror.

@@ -148,6 +148,9 @@ fn (mut g GameController) press_settings(p core.Vec2) {
 				if g.hint_label != unsafe { nil } && g.sim.lv.text != '' {
 					g.hint_label.text = g.tr(g.sim.lv.text)
 				}
+				if g.hint_on {
+					g.build_hint_panel()
+				}
 				g.open_menu(g.page)
 				g.open_settings()
 			}
