@@ -76,3 +76,15 @@ vẽ lại tường đất thẳng đứng đúng biên hồ, gradient đất kh
 phần trên trong suốt cho cỏ mặt đất hiện qua liền mạch, bỏ vạch bọt mép bờ.
 Giữ 100 màn/save/particle/vật lý. Kiểm: chụp cận màn 2/4/22/42/62/82,
 thắng màn 1, cắt rơi hồ màn 3 splash/wet, 0 pageerror.
+
+## v1.4.0 — Đa ngôn ngữ (velo-locale) + setting âm thanh
+
+- Đa ngôn ngữ theo [velo-locale](https://github.com/velo-engine/velo-locale): `locale.Catalog`
+  (key = text gốc tiếng Anh, bảng dịch trong `locale_data.v`), English / Tiếng Việt / Español,
+  đổi trong Cài đặt, lưu store `lang`, lần đầu theo ngôn ngữ thiết bị (`device_lang`).
+- Module `locale` vendor ngay trong project (`locale/catalog.v` nguyên bản upstream,
+  `locale/device.v` bản web dùng `core.system_language()` vì bản C native không qua được v2js
+  WebGL; bản native gốc ở `locale/device_native.v.txt` cho build Android/iOS).
+  Cần `v.mod` khai `dependencies: ['locale']` để V tìm module trong project.
+- Cài đặt (nút trong menu chọn màn): ngôn ngữ, thanh âm lượng Nhạc nền riêng, Âm thanh riêng
+  (kéo/tap, áp ngay, lưu `music_vol`/`sfx_vol`), bật/tắt Hiệu ứng hạt.

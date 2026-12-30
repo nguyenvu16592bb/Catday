@@ -5,6 +5,7 @@ import velo.assets
 import velo.audio
 import velo.core
 import velo.kine2d
+import locale
 import velo.render
 
 const char_scale = f32(0.785)
@@ -28,7 +29,7 @@ struct Btn {
 	h  f32
 }
 
-const world_names = ['Đồng cỏ', 'Hoàng hôn', 'Rừng trúc', 'Đêm trăng', 'Núi tuyết']
+const world_names = ['Meadow', 'Sunset', 'Bamboo Forest', 'Moonlit Night', 'Snowy Mountain']
 
 struct Fx {
 mut:
@@ -94,6 +95,19 @@ pub mut:
 	ember_t f32              @['hide'] // nhịp tàn lửa dây cháy
 	trail_t f32              @['hide'] // nhịp vệt mờ khi đu
 	drag_t  f32              @['hide'] // nhịp lấp lánh đầu ngón tay
+	lang    int              @['hide'] // chỉ số ngôn ngữ trong catalog (velo-locale)
+	music_vol f32 = 1        @['hide'] // âm lượng nhạc nền 0..1, lưu store
+	sfx_vol   f32 = 1        @['hide'] // âm lượng hiệu ứng 0..1, lưu store
+	settings  &core.Node     = unsafe { nil } @['hide']
+	sbtns     []Btn          @['hide']
+	music_knob &core.Node    = unsafe { nil } @['hide']
+	sfx_knob   &core.Node    = unsafe { nil } @['hide']
+	music_pct  &render.Label = unsafe { nil } @['hide']
+	music_fill &core.Node    = unsafe { nil } @['hide']
+	sfx_fill   &core.Node    = unsafe { nil } @['hide']
+	sfx_pct    &render.Label = unsafe { nil } @['hide']
+	level_label &render.Label = unsafe { nil } @['hide']
+	hint_label  &render.Label = unsafe { nil } @['hide']
 }
 
 fn (mut g GameController) rnd(a f32, b f32) f32 {
@@ -152,7 +166,12 @@ pub fn (mut g GameController) start() {
 	root.add_child(mut pn)
 	g.parts_n = pn
 	mut st := g.scene().store
+	catalog.detect_device(mut st)
+	g.lang = catalog.current_index(st)
 	g.mute = st.get_bool('mute', false)
+	g.music_vol = st.get_f32('music_vol', if g.mute { f32(0) } else { f32(1) })
+	g.sfx_vol = st.get_f32('sfx_vol', if g.mute { f32(0) } else { f32(1) })
+	g.apply_volumes()
 	g.fx_on = st.get_bool('fx', true)
 	g.parts.on = g.fx_on
 	at := st.get_int('level', 0) % level_count
@@ -227,7 +246,7 @@ fn (mut g GameController) play_music() {
 	want := ['music', 'music2', 'music', 'music3', 'music2'][g.world]
 	for n in ['music', 'music2', 'music3'] {
 		if mut m := g.sounds[n] {
-			if n == want && !g.mute {
+			if n == want && g.music_vol > 0 {
 				if !m.is_playing() {
 					m.play()
 				}
@@ -426,7 +445,7 @@ fn (mut g GameController) load_level(i int) {
 		mut hud := g.hud
 		g.icon(mut hud, 'i_menu', 42, top + 46, 42)
 		g.btns << Btn{'menu', 0, top + 4, 180, 84}
-		g.label(mut hud, 'Màn ${i + 1}', 74, top + 46, 30, 'left')
+		g.level_label = g.label(mut hud, g.trf('Level {}', ['${i + 1}']), 74, top + 46, 30, 'left')
 		g.icon(mut hud, 'i_retry', 226, top + 46, 42)
 		g.btns << Btn{'retry', 184, top + 4, 84, 84}
 		for k in 0 .. flowers[i].len {
@@ -442,7 +461,8 @@ fn (mut g GameController) load_level(i int) {
 			}
 		}
 		if lv.text != '' {
-			g.label(mut hud, lv.text, 378, top + 116, 32, 'center')
+			txt := g.tr(lv.text)
+			g.hint_label = g.label(mut hud, txt, 378, top + 116, if txt.len > 40 { 26 } else { 32 }, 'center')
 		}
 	}
 	if g.music {
@@ -487,20 +507,20 @@ fn (mut g GameController) open_menu(page int) {
 	open := st.get_int('open', 0)
 	g.panel(mut m, 378, 672, 4000, 4000, core.rgba(28, 46, 56, 150), 0)
 	g.panel(mut m, 378, 668, 712, 1070, core.rgba(247, 250, 246, 255), 34)
-	g.label(mut m, world_names[page], 378, 204, 46, 'center')
+	g.label(mut m, g.tr(world_names[page]), 378, 204, 46, 'center')
 	mut sum := 0
 	for i in 0 .. level_count {
 		sum += st.get_int('f${i}', 0)
 	}
 	g.img(mut m, 'flower', 318, 262, 34, 34)
 	g.label(mut m, '${sum}', 344, 262, 30, 'left')
-	g.icon(mut m, if g.mute { 'i_mute' } else { 'i_sound' }, 84, 200, 54)
-	g.mbtns << Btn{'mute', 36, 152, 96, 96}
+	g.icon(mut m, if g.music_vol <= 0 && g.sfx_vol <= 0 { 'i_mute' } else { 'i_sound' }, 84, 200, 54)
+	g.mbtns << Btn{'settings', 36, 152, 96, 96}
 	g.icon(mut m, 'i_close', 672, 200, 54)
 	g.mbtns << Btn{'close', 624, 152, 96, 96}
-	g.panel(mut m, 545, 262, 204, 54, if g.fx_on { core.rgba(168, 217, 72, 255) } else { core.rgba(224, 231, 232, 255) }, 27)
-	g.label(mut m, if g.fx_on { 'Hiệu ứng: Bật' } else { 'Hiệu ứng: Tắt' }, 545, 262, 27, 'center')
-	g.mbtns << Btn{'fx', 443, 235, 204, 54}
+	g.panel(mut m, 545, 262, 204, 54, core.rgba(168, 217, 72, 255), 27)
+	g.label(mut m, g.tr('Settings'), 545, 262, 28, 'center')
+	g.mbtns << Btn{'settings', 443, 235, 204, 54}
 	tint := [core.rgba(168, 217, 72, 255), core.rgba(250, 190, 130, 255), core.rgba(160, 215, 175, 255), core.rgba(160, 170, 226, 255), core.rgba(186, 214, 236, 255)][page]
 	for k in 0 .. 20 {
 		i := page * 20 + k
@@ -543,6 +563,7 @@ fn (mut g GameController) open_menu(page int) {
 }
 
 fn (mut g GameController) close_menu() {
+	g.close_settings()
 	if g.menu != unsafe { nil } {
 		g.menu.destroy()
 		g.menu = unsafe { nil }
@@ -561,24 +582,7 @@ fn (mut g GameController) press(list []Btn, p core.Vec2) bool {
 			'close' { g.close_menu() }
 			'prev' { g.open_menu(g.page - 1) }
 			'next' { g.open_menu(g.page + 1) }
-			'fx' {
-				g.fx_on = !g.fx_on
-				mut st := g.scene().store
-				st.set_bool('fx', g.fx_on)
-				g.parts.on = g.fx_on
-				if !g.fx_on {
-					g.parts.clear()
-				}
-				g.open_menu(g.page)
-			}
-			'mute' {
-				g.mute = !g.mute
-				mut st := g.scene().store
-				st.set_bool('mute', g.mute)
-				g.music = true
-				g.play_music()
-				g.open_menu(g.page)
-			}
+			'settings' { g.open_settings() }
 			else {
 				i := b.id[2..].int()
 				mut st := g.scene().store
@@ -611,7 +615,7 @@ fn (mut g GameController) label(mut parent core.Node, text string, x f32, y f32,
 }
 
 fn (mut g GameController) sfx(name string) {
-	if g.mute {
+	if g.sfx_vol <= 0 {
 		return
 	}
 	if mut s := g.sounds[name] {
@@ -696,7 +700,7 @@ pub fn (mut g GameController) update(dt0 f32) {
 				g.open_menu(4)
 				keep := g.ink
 				g.ink = core.rgba(255, 255, 255, 255)
-				g.label(mut g.menu, 'Đã cứu hết mọi người!', 378, 94, 42, 'center')
+				g.label(mut g.menu, g.tr('Everyone is rescued!'), 378, 94, 42, 'center')
 				g.ink = keep
 			}
 		}
@@ -738,6 +742,23 @@ fn (mut g GameController) handle_input(dt f32) {
 		break
 	}
 	lv := g.sim.lv
+	if g.settings != unsafe { nil } {
+		if held {
+			g.drag_slider(p)
+		}
+		if down && !g.eaten {
+			g.eaten = true
+			if !g.drag_slider(start) {
+				g.press_settings(start)
+			}
+		}
+		if !held {
+			g.eaten = false
+		}
+		g.drag = false
+		g.line.alpha = 0
+		return
+	}
 	if down && !g.eaten {
 		if g.menu != unsafe { nil } {
 			g.eaten = true

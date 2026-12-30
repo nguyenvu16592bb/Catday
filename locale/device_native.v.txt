@@ -1,0 +1,47 @@
+module locale
+
+import velo.core
+import sokol.sapp
+
+#flag darwin -framework CoreFoundation
+#include "@VMODROOT/device_lang.h"
+
+fn C.velo_locale_android_language(activity voidptr, out &char, size int) int
+fn C.velo_locale_apple_language(out &char, size int) int
+
+// device_language returns the language the device is set to, as the platform gives it ('vi', 'ja-JP',
+// 'pt-BR', ...), or '' when unknown.
+// Android: the activity's configuration; iOS / macOS: the first preferred language;
+// web / Linux / Windows: the browser's language or LANG & co.
+pub fn device_language() string {
+	$if android {
+		mut buf := [64]u8{}
+		if C.velo_locale_android_language(sapp.android_get_native_activity(), &char(&buf[0]), 64) == 0 {
+			return ''
+		}
+		return unsafe { cstring_to_vstring(&char(&buf[0])) }
+	} $else $if ios || macos {
+		mut buf := [64]u8{}
+		if C.velo_locale_apple_language(&char(&buf[0]), 64) == 0 {
+			return ''
+		}
+		return unsafe { cstring_to_vstring(&char(&buf[0])) }
+	} $else {
+		return core.system_language()
+	}
+}
+
+// normalize: 'pt_BR.UTF-8' -> 'pt-br', 'C' / 'POSIX' -> ''.
+pub fn normalize(code string) string {
+	return core.normalize_lang(code)
+}
+
+// base_language: the language without its region, normalized ('ja-JP' -> 'ja', 'zh_Hant_TW' -> 'zh').
+pub fn base_language(code string) string {
+	return normalize(code).all_before('-')
+}
+
+// device_base_language: base_language(device_language()), e.g. 'vi'; '' when unknown.
+pub fn device_base_language() string {
+	return base_language(device_language())
+}
