@@ -468,7 +468,8 @@ fn (mut g GameController) load_level(i int) {
 		}
 		if lv.text != '' {
 			txt := g.tr(lv.text)
-			g.hint_label = g.label(mut hud, txt, 378, top + 116, if txt.len > 40 { 26 } else { 32 }, 'center')
+			// hint dài nhất (tiếng Tây Ban Nha, 59-63 ký tự) tràn hai mép ở cỡ 26
+			g.hint_label = g.label(mut hud, txt, 378, top + 116, if txt.runes().len > 57 { 23 } else if txt.runes().len > 40 { 26 } else { 32 }, 'center')
 		}
 	}
 	if g.music {

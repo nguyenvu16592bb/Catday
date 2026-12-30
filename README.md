@@ -133,3 +133,35 @@ màn 1-3 vẫn dạy chơi cho người mới. Hoa màn 1-20 đặt lại theo �
   được thử lại như người chơi), chụp 26 màn giới thiệu item còn lại, FPS ~58-60, 0 pageerror.
   Ảnh/GIF ở `shots-v15/`.
 - Chưa kiểm điện thoại thật, chưa đẩy GitHub. Zip giao không chứa khóa ký/mật khẩu.
+
+## v1.5.1 — Kiểm sâu + sửa màn chặt/item đặt sai (2026-12-30, local chưa đẩy)
+
+Kiểm sâu sau v1.5.0: solver ngẫu nhiên seed cố định [20261230, màn] 1000 lần/màn
+cả 100 màn + chụp cả 100 màn 390x844. Tỉ lệ thắng chặt nhất trước sửa:
+màn 57 và 90 cùng 0,5%, 74: 1,0%, 100: 1,5%, 66: 1,6%, 59: 2,7%, 53: 3,5%,
+77: 3,6% (trung vị vùng 41-60 là 27,2%, vùng 61-80 là 17,5%, vùng 81-100 là 13,5%).
+Đối chứng bỏ item cho thấy một số item dùng lại đặt theo hình học gây hại thật
+(màn 74 tường mật ong che ván đáp: 1,0% so với 11,6% khi bỏ item; màn 24 cổng
+dịch chuyển: 4,8% so với 16,9%; màn 77 băng chuyền: 3,6% so với 11,7%).
+
+Sửa tối thiểu, không đổi vật lý/item/màn 1-20/save/đa ngôn ngữ/âm thanh/particle:
+- Băng chuyền thu hẹp nằm trọn trong đảo đất, chừa lề 28px (màn 46/77/82/100:
+  trước đây băng rộng hơn đảo, chở người thẳng vào nước, tràn mép màn ở 82/100).
+- Neo dây đàn hồi dùng lại dời vào trong màn x=202/554 (màn 30/84 trước neo
+  x=734 sát mép phải, gần như không chạm tới được).
+- Tường mật ong dùng lại che ván đáp thì dời vào giữa (màn 74).
+- Băng trượt khi không có đất an toàn (màn 62/92 gai kín màn) thay bằng đệm hơi;
+  đệm hơi/băng chuyền vẽ lớp trước để không bị gai/nước che mất.
+- Gán item đỡ riêng cho màn chặt lệch hẳn màn kề: 24/39 đệm hơi thay cổng dịch
+  chuyển, 57 đệm hơi rộng thay khiên, 66 khiên giữa màn thay cổng, 90 khiên
+  dời về giữa đường rơi (378,760) để nhặt được thật.
+- Giảm nhẹ gió 3 màn chặt do gió: 53 (683->601), 59 (-879->-809), 98 (-652->-574).
+- Hint dài nhất tiếng Tây Ban Nha (59-63 ký tự) giảm cỡ chữ 26->23, hết tràn mép.
+
+Kiểm chứng candidate: solver cùng seed 100/100 màn còn lời giải; màn sửa
+24: 4,8->32,9%, 39: 5,4->18,4%, 53: 3,5->8,4%, 57: 0,5->13,6%, 59: 2,7->13,5%,
+62: 30,7->39,8%, 66: 1,6->16,0%, 74: 1,0->14,9%, 77: 3,6->11,7%, 90: 0,5->24,9%,
+92: 11,3->26,9%, 98: 4,7->6,4%, 100: 1,5->2,4%; các màn còn lại không đổi tỉ lệ.
+`tests/check_physics.v` 53 PASS, locale/âm thanh 16 PASS, headless 390x844 vuốt
+thắng màn 1, màn 4 lò xo và màn đã sửa (39/62), khổ 320 hint es không tràn,
+0 pageerror. Chưa kiểm điện thoại thật, chưa đẩy GitHub.

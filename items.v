@@ -141,7 +141,7 @@ fn place_item(kind int, i int, lv Level, intro bool, slot int) Item {
 		it_star { Item{ kind: kind, x: px, y: py, a: if px < 378 { f32(1) } else { f32(-1) } } }
 		it_portal { Item{ kind: kind, x: 105, y: 800, a: 651, b: 800 } }
 		it_ice { Item{ kind: kind, x: lx, y: ground_y, a: fmax(62, fmin(135, lw / 2 - 12)) } }
-		it_elastic { Item{ kind: kind, x: if intro { f32(378) } else { edge + 90 }, y: 300 } }
+		it_elastic { Item{ kind: kind, x: if intro { f32(378) } else if edge < 378 { f32(202) } else { f32(554) }, y: 300 } } // neo dùng lại phải ở trong màn (trước: edge+90 = 734, sát mép phải, gần như không chạm tới)
 		it_seesaw { Item{ kind: kind, x: clamp_x(hx - off * dir), y: 988, a: 108 } }
 		it_elevator { Item{ kind: kind, x: clamp_x(hx - off * dir), y: 948, a: 70, b: 96, c: 1.1 } }
 		it_gravity {
@@ -153,7 +153,10 @@ fn place_item(kind int, i int, lv Level, intro bool, slot int) Item {
 		}
 		it_bomb { Item{ kind: kind, x: clamp_x(hx + off * dir), y: ground_y } }
 		it_conveyor {
-			Item{ kind: kind, x: lx, y: ground_y, a: fmax(66, fmin(120, lw / 2 - 10)), b: if lx < 378 { f32(185) } else { f32(-185) } }
+			// băng phải nằm trọn trong dải đất an toàn, chừa lề 28px mỗi bên:
+			// trước đây nửa bề ngang tối thiểu 66 tràn khỏi đảo hẹp (màn 46/77/82/100),
+			// băng chở người thẳng vào nước và tràn khỏi mép màn ở màn 82/100
+			Item{ kind: kind, x: lx, y: ground_y, a: fmax(24, fmin(120, lw / 2 - 28)), b: if lx < 378 { f32(185) } else { f32(-185) } }
 		}
 		it_rotbar {
 			if intro {
@@ -166,7 +169,16 @@ fn place_item(kind int, i int, lv Level, intro bool, slot int) Item {
 			if intro {
 				Item{ kind: kind, x: 378, y: 855, a: 112, b: 175 }
 			} else {
-				Item{ kind: kind, x: edge, y: 855, a: 92, b: 185 }
+				// tường mật ong dùng lại ở mép mà che ván đáp thì dời vào giữa
+				// (màn 74: vùng mật ong 552..736 che trọn ván phải 570..702,
+				// tỉ lệ thắng solver 1,0% so với 11,6% khi bỏ item)
+				mut hx2 := edge
+				for p in lv.plats {
+					if p[1] > edge - 92 && p[0] < edge + 92 && p[2] > 670 && p[2] < 1040 {
+						hx2 = 378
+					}
+				}
+				Item{ kind: kind, x: hx2, y: 855, a: 92, b: 185 }
 			}
 		}
 		it_cannon {
@@ -229,10 +241,44 @@ fn overlay_items(i int, lv Level) []Item {
 		if i == 52 {
 			reuse = it_fan // màn 53 rất chặt: quạt trên hồ đỡ đáp thuyền
 		}
-		if i == 56 || i == 89 {
-			reuse = it_shield // màn 57/90 rất chặt: khiên dùng lại cứu một lần rơi gai
+		if i == 89 {
+			reuse = it_shield // màn 90 rất chặt: khiên dùng lại cứu một lần rơi gai
+		}
+		// Kiểm sâu v1.5.1 (solver seed cố định 1000 lần/màn): các màn dưới đây
+		// lệch hẳn so với màn kề cùng vùng vì item dùng lại đặt theo hình học
+		// gây hại hoặc không chạm tới được, nên gán item đỡ riêng như màn 53/90.
+		if i == 23 || i == 38 {
+			reuse = it_cushion // màn 24/39: cổng dịch chuyển ở hai mép hất người khỏi ván/đất an toàn (4,8% và 5,4% so với 16,9% và 7,1% khi bỏ item)
+		}
+		if i == 56 {
+			reuse = it_cushion // màn 57 rất chặt (0,5%): khiên đặt trên gai không cứu nổi, đệm hơi trên bãi gai cho chỗ đáp an toàn
+		}
+		if i == 65 {
+			reuse = it_shield // màn 66 rất chặt (1,6%): cổng dịch chuyển dùng lại phá đường rơi, khiên giữa màn cứu một lần rơi gai
+		}
+		if reuse == it_ice {
+			_, lw := land_center(lv)
+			if lw < 80 {
+				// không có dải đất an toàn (màn 62/92 gai kín màn): băng trượt
+				// nằm trên gai chỉ là bẫy nhìn như chỗ đáp, thay bằng đệm hơi
+				reuse = it_cushion
+			}
 		}
 		out << place_item(reuse, i, lv, false, slot)
+		// vị trí/kích thước riêng cho các màn chặt ở trên (đặt giữa đường rơi
+		// chính để nhặt/đáp được thật, thay vì lệch theo hoa như item thường)
+		if i == 23 {
+			out[out.len - 1] = Item{ kind: it_cushion, x: hazard_center(lv), y: ground_y, a: 72 }
+		}
+		if i == 38 {
+			out[out.len - 1] = Item{ kind: it_cushion, x: hazard_center(lv), y: ground_y, a: 80 }
+		}
+		if i == 56 {
+			out[out.len - 1] = Item{ kind: it_cushion, x: hazard_center(lv), y: ground_y, a: 96 }
+		}
+		if i == 65 || i == 89 {
+			out[out.len - 1] = Item{ kind: it_shield, x: 378, y: 760 }
+		}
 	}
 	return out
 }

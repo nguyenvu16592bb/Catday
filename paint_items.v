@@ -81,8 +81,10 @@ fn star_m(cx f32, cy f32, r f32, c core.Color, phase f32) render.TexturedMesh {
 }
 
 fn item_layer(kind int) int {
+	// đệm hơi/băng chuyền nằm ở mặt đất trên bãi gai/mép nước: vẽ lớp trước
+	// kẻo gai và nước lớp trước che mất (kiểm sâu v1.5.1, màn 24/57/62)
 	return if kind in [it_magnet, it_shield, it_bubble, it_glider, it_star, it_heart, it_clock,
-		it_umbrella, it_rocket, it_portal, it_firering, it_blackhole] {
+		it_umbrella, it_rocket, it_portal, it_firering, it_blackhole, it_cushion, it_conveyor] {
 		1
 	} else {
 		0
