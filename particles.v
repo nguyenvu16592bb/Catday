@@ -304,6 +304,35 @@ fn (mut p Particles) drag_spark(x f32, y f32) {
 		core.rgba(190, 236, 255, 255), true)
 }
 
+// Bụi trượt khi đáp còn đà.
+fn (mut p Particles) slide_dust(x f32, y f32) {
+	for _ in 0 .. 3 {
+		p.add(sh_circle, x + p.rnd(-18, 18), y - 6, p.rnd(-70, 70), p.rnd(-70, -18), 160, 1.4,
+			p.rnd(0.35, 0.6), p.rnd(12, 20), 26, 0, 0, 0, core.rgba(232, 220, 196, 150), false)
+	}
+}
+
+// Bùng hạt khi item kích hoạt, màu theo nhóm item.
+fn (mut p Particles) item_burst(x f32, y f32, kind int) {
+	c := match kind {
+		it_spring, it_cushion, it_star, it_key, it_elastic { core.rgba(255, 205, 80, 255) }
+		it_fan, it_ice, it_shield, it_portal, it_mirror, it_umbrella { core.rgba(140, 225, 250, 255) }
+		it_magnet, it_heart, it_bomb, it_firering { core.rgba(255, 120, 105, 255) }
+		it_gravity, it_blackhole, it_clock { core.rgba(190, 150, 255, 255) }
+		it_honey, it_conveyor, it_cannon, it_rocket { core.rgba(255, 175, 70, 255) }
+		else { core.rgba(170, 235, 160, 255) }
+	}
+	for _ in 0 .. 12 {
+		p.add(sh_star, x + p.rnd(-16, 16), y + p.rnd(-16, 16), p.rnd(-230, 230), p.rnd(-300, 60),
+			560, 1.1, p.rnd(0.4, 0.8), p.rnd(11, 19), 6, p.rnd(0, 72), p.rnd(-280, 280), 0, c, true)
+	}
+	for _ in 0 .. 7 {
+		p.add(sh_circle, x + p.rnd(-24, 24), y + p.rnd(-10, 18), p.rnd(-160, 160), p.rnd(-190, 30),
+			420, 1.3, p.rnd(0.4, 0.75), p.rnd(8, 15), 5, 0, 0, 0, c, false)
+	}
+	p.add(sh_ring, x, y, 0, 0, 0, 0, 0.42, 18, 74, 0, 0, 0, c, true)
+}
+
 // --- Vẽ ---
 
 // ParticlePainter gộp mọi hạt thành 2 mesh (thường + cộng sáng), màu theo từng đỉnh.

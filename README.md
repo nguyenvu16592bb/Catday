@@ -96,3 +96,40 @@ thắng màn 1, cắt rơi hồ màn 3 splash/wet, 0 pageerror.
   không vắt mép bờ. Hết cảnh nửa thân trên đất nửa thân dưới nước bị bờ cắt dọc.
 - Kiểm: thả rơi 4 vị trí sát hai mép hồ màn 2 (x 238/262/494/518 -> 216/284/472/540),
   solver 100/100 màn, physics 10/10, locale/âm thanh 16 PASS, 0 pageerror.
+
+## v1.5.0 — Vật lý bớt ảo + 32 item mới (2026-12-30, local chưa đẩy)
+
+Theo user: "vật lý vẫn ảo, mấy level đầu nhàn quá, khoảng 3lv thêm 1 cái mới".
+
+### Vật lý (`sim.v`)
+- Cản không khí bậc hai theo vận tốc + vận tốc rơi tối đa (1260, dù lượn/ô dù/bóng bay thấp hơn).
+- Dây chỉ kéo khi căng: chùng thì võng thật (ràng buộc đoạn chỉ sửa khi giãn), không cứng như gậy.
+- Đu mất năng lượng dần theo vận tốc (bỏ cơ chế giữ đà đu cũ).
+- Người xoay/nghiêng theo hướng vận tốc + mô-men khi va tường/ván/thân; thùng nảy theo góc, lăn theo đà rồi phẳng.
+- Tiếp đất: rơi mạnh nảy nhẹ, còn đà ngang thì trượt ma sát (đất/ván/băng khác nhau) rồi mới dừng; trượt khỏi ván/vào hồ/gai vẫn thua.
+- Thuyền/ván nhún lò xo theo trọng lượng khi đáp; gió đẩy có quán tính (tăng dần, không giật).
+- Giữ bước cố định 120 Hz (2 substep 240 Hz) + nội suy vẽ, save cũ, mép nước thẳng, locale, âm thanh/particle, 100 màn/5 vùng.
+
+### 32 item mới (`items.v`, vẽ code `paint_items.v`, bảng ở `ITEMS.md`)
+Giới thiệu ở màn 4, 7, 10, ..., 97 (khoảng mỗi 3 màn 1 cái), màn sau dùng lại qua overlay
+đặt theo hình học màn (bệ/ván trên vùng nguy hiểm, vật nhặt gần hoa, item nguy hiểm ở mép
+khi dùng lại; màn 53/57/90 rất chặt được gán item đỡ riêng). Mọi item tác động vật lý thật:
+lò xo, quạt, nam châm, cổng dịch chuyển, băng trượt, khiên bong bóng, dây đàn hồi, bập bênh,
+thang máy, đảo trọng lực, bom, bong bóng nâng, dù lượn, sao tăng tốc, băng chuyền, thanh quay,
+mật ong, pháo, đệm hơi, hố đen, cầu mây tan, công tắc/cổng, chìa khóa/tường khóa, tim hồi sinh,
+đồng hồ chậm, gương, ô dù, ván nghiêng, xích đu, vòng lửa, lưới nhện, tên lửa.
+Hint giới thiệu đủ vi/en/es (`locale_data.v`), kích hoạt có particle + âm thanh.
+
+### Màn 1-20 thiết kế lại
+Thử thách tăng dần (dây lệch/đu ngược chiều, hồ rộng, gió sớm, gai sớm, thuyền nhanh,
+giới hạn chém chặt hơn ở màn 20), item mới ở màn 4/7/10/13/16/19 + dùng lại xen kẽ;
+màn 1-3 vẫn dạy chơi cho người mới. Hoa màn 1-20 đặt lại theo đường rơi mới.
+
+### Kiểm chứng
+- Native `tests/check_physics.v`: 53 PASS / 0 FAIL (vật lý mới + đủ 32 item).
+  Chép `levels.v levels_b.v sim.v items.v` cùng tệp test rồi `v -prod -cc gcc -o t . && ./t`.
+- Native `tests/check_solve.v` 1000 lần/màn: 100/100 màn còn lời giải (item tính trong sim solver).
+- Headless 390x844 `tests/v15_play.mjs`: vuốt thật chơi màn 1-7, 10, 13, 16, 19 (màn canh nhịp
+  được thử lại như người chơi), chụp 26 màn giới thiệu item còn lại, FPS ~58-60, 0 pageerror.
+  Ảnh/GIF ở `shots-v15/`.
+- Chưa kiểm điện thoại thật, chưa đẩy GitHub. Zip giao không chứa khóa ký/mật khẩu.

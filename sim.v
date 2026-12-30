@@ -19,6 +19,7 @@ enum St {
 	safe
 	wet
 	hurt
+	slide // đang trượt trên mặt đất/ván sau khi đáp (chưa an toàn hẳn)
 }
 
 struct Pt {
@@ -71,8 +72,30 @@ mut:
 	off   f32
 	floor f32
 	soil  bool // đứng trên đất thật
-	goal  f32  // năng lượng đu cần giữ
 	flat  f32  // độ nhún khi đáp
+	// v1.5: vật lý thật hơn + item
+	wind_v   f32 // vận tốc gió đã tích quán tính
+	slide_v  f32 // vận tốc trượt khi đáp
+	slide_fric f32
+	slide_t  f32 // nhịp bụi trượt
+	roll_v   f32 // thùng lăn sau khi đáp
+	plat_v   f32 // trượt dọc ván nghiêng/bập bênh
+	item_plat int = -1 // item dạng ván đang đỡ
+	on_crate int = -1
+	bungee   int = -1 // item dây đàn hồi đang níu
+	bungee_t f32
+	shield   bool
+	heart    bool
+	umb      bool
+	glider   bool
+	magnet_t f32
+	bubble_t f32
+	portal_cd f32
+	web_t    f32
+	grav_t   f32
+	grav_cd  f32
+	start_x  f32
+	start_y  f32
 }
 
 struct Event {
@@ -96,6 +119,12 @@ mut:
 	fast   bool // bỏ qua độ cong của dây (người rơi y hệt), dùng khi kiểm màn
 	alpha  f32  // phần dư tích luỹ / substep, hệ số nội suy vẽ 0..1
 	rtime  f32  // thời gian vẽ đã nội suy (thuyền/ván chạy theo nó cho mượt)
+	items  []ItemSt // trạng thái item v1.5
+	slow_t f32 // đồng hồ chậm thời gian còn lại (giây thật)
+	boat_dip   []f32 // độ nhún thuyền theo trọng lượng
+	boat_dip_v []f32
+	plat_dip   []f32 // độ nhún ván
+	plat_dip_v []f32
 }
 
 fn new_sim(lv Level, flowers [][]f32) Sim {
@@ -103,6 +132,11 @@ fn new_sim(lv Level, flowers [][]f32) Sim {
 		lv: lv
 		flowers: flowers
 		got: []bool{len: flowers.len}
+		items: []ItemSt{len: lv.items.len}
+		boat_dip: []f32{len: lv.boats.len}
+		boat_dip_v: []f32{len: lv.boats.len}
+		plat_dip: []f32{len: lv.plats.len}
+		plat_dip_v: []f32{len: lv.plats.len}
 	}
 	for wi, w in lv.who {
 		mut n := 0
@@ -132,8 +166,9 @@ fn new_sim(lv Level, flowers [][]f32) Sim {
 			a := w.swing * f32(math.pi) / 180
 			b.x = ax - l * f32(math.sin(a))
 			b.y = ay + l * f32(math.cos(a))
-			b.goal = gravity * l * (1 - f32(math.cos(a)))
 		}
+		b.start_x = b.x
+		b.start_y = b.y
 		b.px = b.x
 		b.py = b.y
 		b.ox = b.x
@@ -262,7 +297,12 @@ fn snap_onto_land(z [][]f32, x f32, half f32) f32 {
 
 // step: tích luỹ thời gian thật, chạy các bước cố định 120 Hz (mỗi bước 2 substep 240 Hz),
 // phần dư để nội suy vị trí vẽ. Máy 60/90/120 Hz đều cho cùng quỹ đạo, không giật.
-fn (mut s Sim) step(dt f32) {
+fn (mut s Sim) step(dt0 f32) {
+	mut dt := dt0
+	if s.slow_t > 0 { // đồng hồ chậm: thời gian game chạy 45%
+		s.slow_t -= dt0
+		dt = dt0 * 0.45
+	}
 	s.acc += dt
 	if s.acc > step_h * 14 { // khung hình khựng dài: bỏ phần thừa, tránh vòng xoáy bù bước
 		s.acc = step_h * 14
@@ -321,6 +361,15 @@ fn (mut s Sim) tick() {
 	h := sim_h
 	s.snapshot()
 	s.time += h
+	s.tick_items(h)
+	for i in 0 .. s.boat_dip.len { // thuyền nhún lò xo tắt dần
+		s.boat_dip_v[i] += (-s.boat_dip[i] * 95 - s.boat_dip_v[i] * 8.5) * h
+		s.boat_dip[i] += s.boat_dip_v[i] * h
+	}
+	for i in 0 .. s.plat_dip.len { // ván nhún lò xo tắt dần
+		s.plat_dip_v[i] += (-s.plat_dip[i] * 130 - s.plat_dip_v[i] * 10) * h
+		s.plat_dip[i] += s.plat_dip_v[i] * h
+	}
 	g := gravity * h * h
 	for mut r in s.ropes {
 		if r.def.move != 0 {
@@ -347,9 +396,11 @@ fn (mut s Sim) tick() {
 	for mut b in s.who {
 		b.t += h
 		if b.st == .hang {
-			k := if b.cart { f32(0.9996) } else { f32(0.9999) }
+			// đu mất năng lượng dần: cản không khí theo vận tốc (không giữ đà ảo)
 			vx := b.x - b.px
 			vy := b.y - b.py
+			sp := hyp(vx, vy) / h
+			k := 1 - (0.02 + 0.000045 * sp) * h
 			b.px = b.x
 			b.py = b.y
 			b.x += vx * k
@@ -377,8 +428,8 @@ fn (mut s Sim) tick() {
 				dx := p[i + 1].x - p[i].x
 				dy := p[i + 1].y - p[i].y
 				l := hyp(dx, dy)
-				if l < 0.001 {
-					continue
+				if l <= d {
+					continue // dây chỉ kéo khi căng; chùng thì võng thật, không cứng như gậy
 				}
 				e := (l - d) / l
 				fixed_a := i == 0
@@ -471,13 +522,27 @@ fn burn_seg(r Rope) int {
 fn (mut s Sim) move_body(i int, h f32) {
 	mut b := &s.who[i]
 	b.flat *= 0.975
-	if b.kind != crate && (b.st == .hang || b.st == .fall) {
+	if b.kind != crate && b.st in [.hang, .fall, .slide] {
+		if b.magnet_t > 0 { // nam châm hút hoa bay về phía người
+			for k, mut f in s.flowers {
+				if !s.got[k] {
+					dx := b.x - f[0]
+					dy := b.y + 45 - f[1]
+					d := hyp(dx, dy)
+					if d < 215 && d > 1 {
+						f[0] += dx / d * 560 * h
+						f[1] += dy / d * 560 * h
+					}
+				}
+			}
+		}
 		for k, f in s.flowers {
 			if !s.got[k] && hyp(b.x - f[0], b.y - f[1]) < 46 {
 				s.got[k] = true
 				s.events << Event{'flower', f[0], f[1], i}
 			}
 		}
+		s.check_pickups(i)
 	}
 	if b.st == .hang {
 		n := s.hanging(i)
@@ -494,28 +559,19 @@ fn (mut s Sim) move_body(i int, h f32) {
 		for r in s.ropes {
 			if r.who == i && r.cut < 0 {
 				want += f32(math.atan2(r.ax - b.x, b.y - r.def.ay)) * 57.3 * 0.8 / f32(n)
-				if b.goal > 0 && n == 1 { // giữ đà đu không tắt dần
-					vx := (b.x - b.px) / h
-					vy := (b.y - b.py) / h
-					e := 0.5 * (vx * vx + vy * vy) + gravity * (r.def.ay + r.len - b.y)
-					k := (b.goal - e) / b.goal
-					f := 1 + f32(fmax(-0.02, fmin(0.02, k * 0.02)))
-					b.px = b.x - (b.x - b.px) * f
-					b.py = b.y - (b.y - b.py) * f
-				}
 			}
 		}
+		// người xoay theo hướng đu: nghiêng thêm theo vận tốc ngang
+		want += fmax(-16, fmin(16, (b.x - b.px) / h * 0.022))
 		b.ang += (want - b.ang) * 0.06
 		return
 	}
 	if b.st == .safe {
-		b.ang *= 1 - 7 * h // thùng lăn rồi phẳng dần, người đứng thẳng lại
-		if b.boat >= 0 {
-			b.x = s.boat_x(b.boat) + b.off
-		}
-		if b.plat >= 0 {
-			b.x = s.plat_dx(b.plat) + b.off
-		}
+		s.safe_body(i, h)
+		return
+	}
+	if b.st == .slide {
+		s.slide_body(i, h)
 		return
 	}
 	if b.st == .wet {
@@ -531,18 +587,47 @@ fn (mut s Sim) move_body(i int, h f32) {
 	if b.st != .fall {
 		return
 	}
-	if b.balloon {
-		b.vy += gravity * 0.45 * h
-		b.vy -= (b.vy - fmin(b.vy, 190)) * 0.05
-		b.vx *= 0.998
-	} else {
-		b.vy += gravity * h
+	// --- rơi: trọng lực + item + gió quán tính + cản không khí theo vận tốc ---
+	acc := s.apply_items(i, h)
+	if b.st != .fall {
+		return // vòng lửa/khiên đã đổi trạng thái
 	}
+	mut grav_mul := if b.balloon { f32(0.45) } else { f32(1) }
+	if acc.grav_mul != 0 {
+		grav_mul = acc.grav_mul
+	}
+	mut wind_target := f32(0)
 	for w in s.lv.winds {
 		if b.x > w.x0 && b.x < w.x1 && b.y > w.y0 && b.y < w.y1 {
-			b.vx += w.ax * h
+			wind_target += w.ax * if b.umb { f32(2.2) } else { f32(1) }
 		}
 	}
+	b.wind_v += (wind_target - b.wind_v) * fmin(1, 14.0 * h) // gió đẩy có quán tính, không giật
+	b.vx += (acc.ax + b.wind_v) * h
+	b.vy += (gravity * grav_mul + acc.ay) * h
+	if b.glider && b.kind != crate && math.abs(b.vx) > 185 {
+		b.vx += if b.vx > 0 { f32(155) } else { f32(-155) } * h // dù lượn bay tới
+	}
+	// cản không khí bậc hai theo vận tốc
+	sp := hyp(b.vx, b.vy)
+	drag_k := 0.00045 * sp * if b.balloon { f32(2.2) } else { f32(1) }
+	b.vx -= b.vx * drag_k * h
+	b.vy -= b.vy * drag_k * h
+	// vận tốc rơi tối đa theo trạng thái
+	term := if b.balloon {
+		f32(195)
+	} else if b.glider {
+		f32(308)
+	} else if b.umb {
+		f32(278)
+	} else {
+		f32(1260)
+	}
+	if b.vy > term {
+		b.vy = term + (b.vy - term) * 0.45
+	}
+	b.px = b.x
+	b.py = b.y
 	b.x += b.vx * h
 	was := b.y + foot(b.kind)
 	b.y += b.vy * h
@@ -550,29 +635,41 @@ fn (mut s Sim) move_body(i int, h f32) {
 	if b.kind == crate { // thùng lộn theo vận tốc góc, tắt dần vì sức cản không khí
 		b.ang += b.ang_v * h
 		b.ang_v *= 1 - 0.35 * h
-	} else { // người nghiêng theo hướng văng ngang rồi thẳng dần
-		tilt := fmax(-30, fmin(30, b.vx * 0.035))
-		b.ang += (tilt - b.ang) * 3 * h + b.ang_v * h
+	} else {
+		// người xoay/nghiêng theo hướng vận tốc, mô-men va chạm tắt dần
+		tilt := fmax(-38, fmin(38, f32(math.atan2(b.vx, fmax(b.vy, 0) + 430)) * 57.3))
+		b.ang += (tilt - b.ang) * 4 * h + b.ang_v * h
 		b.ang_v *= 1 - 2.2 * h
 	}
 	rest_wall := if b.kind == crate { f32(0.45) } else { f32(0.35) }
 	if b.x < 34 {
 		b.x = 34
-		b.vx = if b.vx < -70 { -b.vx * rest_wall } else { f32(0) }
-		b.ang_v += b.vx * 0.03
+		if b.vx < -70 {
+			b.ang_v -= b.vx * 0.05 // mô-men khi va tường
+			b.vx = -b.vx * rest_wall
+		} else {
+			b.vx = 0
+		}
 	}
 	if b.x > 722 {
 		b.x = 722
-		b.vx = if b.vx > 70 { -b.vx * rest_wall } else { f32(0) }
-		b.ang_v += b.vx * 0.03
+		if b.vx > 70 {
+			b.ang_v -= b.vx * 0.05
+			b.vx = -b.vx * rest_wall
+		} else {
+			b.vx = 0
+		}
 	}
 	if b.vy <= 0 {
 		return
 	}
 	w := half_w(b.kind)
+	if s.land_on_items(i, was, now) {
+		return
+	}
 	for m in s.lv.shrooms {
 		top := ground_y - 62
-		if b.kind != crate && was <= top + 2 && now >= top && math.abs(b.x - m.x) < 62 {
+		if b.kind != crate && was <= top + 2 && now >= top && math.abs(b.x - m.x) < 74 {
 			b.y = top - foot(b.kind)
 			b.vy = -1050
 			b.vx = m.vx
@@ -583,7 +680,8 @@ fn (mut s Sim) move_body(i int, h f32) {
 	for k, p in s.lv.plats {
 		o := s.plat_dx(k)
 		if was <= p[2] + 2 && now >= p[2] && b.x > p[0] + o - 10 && b.x < p[1] + o + 10 {
-			if s.land_or_bounce(i, p[2], false) {
+			s.plat_dip_v[k] += b.vy * 0.16 // ván nhún theo trọng lượng
+			if s.land_or_bounce(i, p[2], false, 820) > 0 {
 				b.plat = k
 				b.off = b.x - o
 			}
@@ -601,6 +699,7 @@ fn (mut s Sim) move_body(i int, h f32) {
 		bx := s.boat_x(k)
 		top := ground_y - 14
 		if was <= top + 4 && now >= top && math.abs(b.x - bx) < 82 {
+			s.boat_dip_v[k] += b.vy * 0.20 // thuyền nhún theo trọng lượng
 			b.boat = k
 			b.off = b.x - bx
 			s.land(i, top, false)
@@ -614,19 +713,23 @@ fn (mut s Sim) move_body(i int, h f32) {
 			if was <= top + 4 && now >= top && math.abs(b.x - c.x) < 50 + w * 0.6 {
 				b.boat = c.boat
 				b.plat = c.plat
+				b.on_crate = k
 				if c.plat >= 0 {
 					b.off = b.x - s.plat_dx(c.plat)
 				}
 				if c.boat >= 0 {
 					b.off = b.x - s.boat_x(c.boat)
 				}
-				s.land_or_bounce(i, top, false)
+				s.land_or_bounce(i, top, false, 820)
 				return
 			}
 		}
 	}
 	if now >= ground_y {
 		if s.in_zone(s.lv.water, b.x) {
+			if s.hazard_save(i, 'water') {
+				return
+			}
 			// rơi sát mép: vào hẳn trong hồ trước khi splash/ngập, không vắt nửa đất nửa nước
 			b.x = snap_into_water(s.lv.water, b.x, visual_half(b.kind))
 			b.px = b.x
@@ -646,6 +749,9 @@ fn (mut s Sim) move_body(i int, h f32) {
 			return
 		}
 		if s.in_zone(s.lv.thorns, b.x) && b.kind != crate {
+			if s.hazard_save(i, 'thorns') {
+				return
+			}
 			b.y = ground_y - foot(b.kind) - 14
 			b.st = .hurt
 			b.t = 0
@@ -659,7 +765,232 @@ fn (mut s Sim) move_body(i int, h f32) {
 			b.px = b.x
 			b.ox = b.x
 		}
-		s.land_or_bounce(i, ground_y, true)
+		s.land_or_bounce(i, ground_y, true, s.ground_item_fric(b.x))
+	}
+}
+
+// safe_body: đã đáp an toàn — theo thuyền/ván/item, băng chuyền chở đi,
+// thùng lăn theo đà rồi phẳng dần.
+fn (mut s Sim) safe_body(i int, h f32) {
+	mut b := &s.who[i]
+	if b.kind == crate {
+		if b.roll_v != 0 {
+			b.x += b.roll_v * h
+			b.ang += b.roll_v / 52 * 57.3 * h // lăn theo góc
+			dec := 430 * h
+			b.roll_v = if math.abs(b.roll_v) <= dec { f32(0) } else { b.roll_v - if b.roll_v > 0 { dec } else { -dec } }
+			if b.x < 40 {
+				b.x = 40
+				b.roll_v = 0
+			}
+			if b.x > 716 {
+				b.x = 716
+				b.roll_v = 0
+			}
+			if b.soil && s.in_zone(s.lv.water, b.x) {
+				b.soil = false
+				b.floor = ground_y + 62
+				b.y = b.floor - foot(b.kind)
+				b.roll_v *= 0.3
+				s.events << Event{'splash', b.x, ground_y, i}
+			}
+		} else {
+			b.ang *= 1 - 7 * h
+		}
+	} else {
+		b.ang *= 1 - 7 * h // người đứng thẳng lại
+	}
+	if b.boat >= 0 {
+		b.x = s.boat_x(b.boat) + b.off
+		b.y = b.floor - foot(b.kind) + s.boat_dip[b.boat]
+	}
+	if b.plat >= 0 {
+		b.x = s.plat_dx(b.plat) + b.off
+		b.y = b.floor - foot(b.kind) + s.plat_dip[b.plat]
+	}
+	if b.item_plat >= 0 {
+		s.follow_item_plat(i, h)
+		return
+	}
+	if b.soil {
+		belt := s.conveyor_at(b.x)
+		if belt != 0 { // băng chuyền chở cả người lẫn thùng
+			b.x += belt * h
+			if b.kind != crate {
+				if s.in_zone(s.lv.water, b.x) {
+					if !s.hazard_save(i, 'water') {
+						b.st = .wet
+						b.t = 0
+						s.events << Event{'splash', b.x, ground_y, i}
+					}
+					return
+				}
+				if s.in_zone(s.lv.thorns, b.x) {
+					if !s.hazard_save(i, 'thorns') {
+						b.st = .hurt
+						b.t = 0
+						s.events << Event{'ouch', b.x, ground_y - 30, i}
+					}
+					return
+				}
+			}
+		}
+	}
+}
+
+// follow_item_plat: đứng trên ván item (thang máy/bập bênh/mây/ván nghiêng/xích đu/cổng/đệm).
+fn (mut s Sim) follow_item_plat(i int, h f32) {
+	mut b := &s.who[i]
+	k := b.item_plat
+	it := s.lv.items[k]
+	if it.kind == it_cushion {
+		b.y = it.y - foot(b.kind)
+		return
+	}
+	cx, top, hw := s.item_plat_pos(k, b.x)
+	if hw < 0 { // mây tan / cổng mở: rơi xuống
+		b.item_plat = -1
+		b.st = .fall
+		b.t = 0
+		b.vx = b.plat_v
+		b.vy = 50
+		return
+	}
+	if it.kind == it_cloud {
+		s.items[k].t += h
+		if s.items[k].t > 1.15 {
+			s.items[k].used = true
+			s.items[k].cd = 4
+			s.item_event(it.kind, cx, top, i)
+			b.item_plat = -1
+			b.st = .fall
+			b.t = 0
+			b.vx = 0
+			b.vy = 50
+			return
+		}
+	}
+	if it.kind in [it_tilt, it_seesaw] {
+		slope := if it.kind == it_tilt {
+			it.b
+		} else {
+			f32(math.tan(s.items[k].ang * f32(math.pi) / 180))
+		}
+		b.plat_v += gravity * slope / (1 + slope * slope) * h
+		b.plat_v *= 1 - 1.6 * h
+		b.off += b.plat_v * h
+		if math.abs(b.off) > hw + 6 {
+			b.item_plat = -1
+			b.st = .fall
+			b.t = 0
+			b.vx = b.plat_v
+			b.vy = 40
+			return
+		}
+	}
+	b.x = cx + b.off
+	_, top2, _ := s.item_plat_pos(k, b.x)
+	b.floor = top2
+	b.y = top2 - foot(b.kind)
+}
+
+// slide_body: trượt sau khi đáp, ma sát hãm dần; trượt khỏi ván/vào hồ/gai thì rơi/ướt/đau.
+fn (mut s Sim) slide_body(i int, h f32) {
+	mut b := &s.who[i]
+	if b.soil {
+		b.slide_fric = s.ground_item_fric(b.x)
+		belt := s.conveyor_at(b.x)
+		if belt != 0 {
+			b.slide_v += (belt - b.slide_v) * fmin(1, 2.2 * h)
+		}
+	}
+	dec := b.slide_fric * h
+	if math.abs(b.slide_v) <= dec && s.conveyor_at(b.x) == 0 {
+		b.slide_v = 0
+		b.st = .safe
+		b.t = 0
+		s.events << Event{'land', b.x, b.floor, i}
+		return
+	}
+	b.slide_v -= if b.slide_v > 0 { dec } else { -dec }
+	b.x += b.slide_v * h
+	b.ang += (fmax(-24, fmin(24, b.slide_v * 0.045)) - b.ang) * 6 * h
+	b.slide_t -= h
+	if b.slide_t <= 0 {
+		b.slide_t = 0.13
+		s.events << Event{'slide', b.x, b.floor, i}
+	}
+	if b.x < 36 {
+		b.x = 36
+		b.slide_v = 0
+	}
+	if b.x > 720 {
+		b.x = 720
+		b.slide_v = 0
+	}
+	// chỗ đỡ còn không?
+	if b.plat >= 0 {
+		p := s.lv.plats[b.plat]
+		o := s.plat_dx(b.plat)
+		b.floor = p[2] + s.plat_dip[b.plat]
+		b.y = b.floor - foot(b.kind)
+		if b.x < p[0] + o - 8 || b.x > p[1] + o + 8 {
+			b.plat = -1
+			b.st = .fall
+			b.vx = b.slide_v
+			b.vy = 60
+		}
+		return
+	}
+	if b.item_plat >= 0 {
+		cx, top, hw := s.item_plat_pos(b.item_plat, b.x)
+		if hw < 0 || math.abs(b.x - cx) > hw + 8 {
+			b.item_plat = -1
+			b.st = .fall
+			b.vx = b.slide_v
+			b.vy = 60
+			return
+		}
+		b.off = b.x - cx
+		b.floor = top
+		b.y = top - foot(b.kind)
+		return
+	}
+	if b.on_crate >= 0 {
+		c := s.who[b.on_crate]
+		if c.st != .safe || math.abs(b.x - c.x) > 58 {
+			b.on_crate = -1
+			b.st = .fall
+			b.vx = b.slide_v
+			b.vy = 60
+			return
+		}
+		b.floor = c.y + 4
+		b.y = b.floor - foot(b.kind)
+		return
+	}
+	if b.soil {
+		b.y = ground_y - foot(b.kind)
+		if s.in_zone(s.lv.water, b.x) {
+			if s.hazard_save(i, 'water') {
+				return
+			}
+			b.st = .wet
+			b.t = 0
+			b.vx = b.slide_v * 0.3
+			b.vy = 120
+			s.events << Event{'splash', b.x, ground_y, i}
+			return
+		}
+		if s.in_zone(s.lv.thorns, b.x) {
+			if s.hazard_save(i, 'thorns') {
+				return
+			}
+			b.st = .hurt
+			b.t = 0
+			s.events << Event{'ouch', b.x, ground_y - 30, i}
+			return
+		}
 	}
 }
 
@@ -670,30 +1001,64 @@ fn (mut s Sim) land(i int, y f32, soil bool) {
 	b.st = .safe
 	b.soil = soil
 	b.t = 0
-	b.ang = 0
-	b.flat = 1
+	if b.kind != crate {
+		b.ang = 0
+	}
+	b.flat = fmax(0.45, fmin(1.25, math.abs(b.vy) / 850))
+	b.roll_v = if b.kind == crate { b.vx * 0.62 } else { f32(0) }
 	b.vx = 0
 	b.vy = 0
 	b.ang_v = 0
+	b.slide_v = 0
+	b.item_plat = -1
+	b.on_crate = -1
 	s.events << Event{'land', b.x, y, i}
 }
 
-// land_or_bounce: thùng rơi gần thẳng đứng mà va mạnh thì nảy (restitution 0.3), ma sát giữ
-// 45% vận tốc ngang, lăn theo đà; va nhẹ hoặc ném ngang mạnh thì đáp hẳn (giữ lời giải màn
-// ném thùng). Trả về true nếu đã đáp an toàn. Người luôn đáp an toàn như cũ.
-fn (mut s Sim) land_or_bounce(i int, y f32, soil bool) bool {
+// land_or_bounce: tiếp đất thật hơn — va mạnh thì nảy nhẹ, còn đà ngang thì
+// trượt ma sát rồi mới dừng, không dừng chết tức thì.
+// Trả 0 = còn trên không (nảy), 1 = đáp an toàn, 2 = đang trượt.
+fn (mut s Sim) land_or_bounce(i int, y f32, soil bool, fric f32) int {
 	mut b := &s.who[i]
-	if b.kind == crate && b.vy > 520 && math.abs(b.vx) < 190 {
+	if b.kind == crate {
+		// hệ số nảy theo góc thùng: chạm góc nảy hơn chạm mặt phẳng
+		rest := 0.20 + 0.20 * math.abs(f32(math.sin(b.ang * f32(math.pi) / 180)))
+		if b.vy > 460 && math.abs(b.vx) < 230 {
+			b.y = y - foot(b.kind)
+			b.vy = -b.vy * rest
+			b.vx *= 0.55
+			b.ang_v = fmax(-170, fmin(170, b.vx * 0.5 + b.ang_v * 0.35))
+			b.flat = 1
+			s.events << Event{'bounce', b.x, y, i}
+			return 0
+		}
+		s.land(i, y, soil)
+		return 1
+	}
+	if b.vy > 1010 { // rơi mạnh: nảy nhẹ một nhịp
 		b.y = y - foot(b.kind)
-		b.vy = -b.vy * 0.3
-		b.vx *= 0.45
-		b.ang_v = fmax(-150, fmin(150, b.vx * 0.35 + b.ang_v * 0.4))
-		b.flat = 1
+		b.vy = -b.vy * 0.16
+		b.vx *= 0.86
+		b.ang_v += b.vx * 0.02
+		b.flat = 1.1
 		s.events << Event{'bounce', b.x, y, i}
-		return false
+		return 0
+	}
+	if math.abs(b.vx) > 160 && fric > 0 { // còn đà: trượt ma sát
+		b.floor = y
+		b.y = y - foot(b.kind)
+		b.soil = soil
+		b.st = .slide
+		b.t = 0
+		b.slide_v = b.vx * 0.70
+		b.slide_fric = fric
+		b.flat = fmax(0.45, fmin(1.1, math.abs(b.vy) / 850))
+		b.vy = 0
+		s.events << Event{'land', b.x, y, i}
+		return 2
 	}
 	s.land(i, y, soil)
-	return true
+	return 1
 }
 
 // plat_side: thân đang rơi chạm cạnh ván (hộp x0..x1, mặt trên y, dày 30). Đẩy ra theo pháp

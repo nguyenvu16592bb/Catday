@@ -317,6 +317,9 @@ fn (mut g GameController) load_level(i int) {
 	mut rp := core.Node.new('Ropes')
 	rp.add_component(&RopePainter{ game: g, tex: g.texture('rope'), link: g.texture('chain') })
 	stage.add_child(mut rp)
+	mut ip0 := core.Node.new('ItemsBack')
+	ip0.add_component(&ItemPainter{ game: g, layer: 0 })
+	stage.add_child(mut ip0)
 	for b in lv.beams {
 		mut n := g.img(mut stage, 'beam', (b[0] + b[1]) / 2, b[2], b[1] - b[0], 40)
 		if mut sp := n.get_component[render.Sprite]() {
@@ -439,6 +442,9 @@ fn (mut g GameController) load_level(i int) {
 			g.img(mut front, 'thorn', q[0] + step * (f32(i2) + 0.5), ground_y - 24, step + 12, 62)
 		}
 	}
+	mut ip1 := core.Node.new('ItemsFront')
+	ip1.add_component(&ItemPainter{ game: g, layer: 1 })
+	front.add_child(mut ip1)
 	// màn 1 lần đầu để trống đúng như ảnh; sau đó hiện số màn, nút, hoa và số nhát chém
 	if i > 0 || g.scene().store.get_int('open', 0) > 0 {
 		top := g.scene().view_origin.y + g.scene().safe_insets.top
@@ -923,7 +929,27 @@ fn (mut g GameController) on_event(e Event) {
 		'bump' {
 			g.parts.clang_burst(e.x, e.y)
 		}
-		else {}
+		'slide' {
+			g.parts.slide_dust(e.x, e.y)
+		}
+		else {
+			if e.kind.starts_with('item') {
+				kind := e.kind[4..].int()
+				g.parts.item_burst(e.x, e.y, kind)
+				g.sfx(match kind {
+					it_spring, it_cushion, it_bubble, it_web { 'boing' }
+					it_bomb, it_rocket, it_cannon, it_firering { 'fire' }
+					it_portal, it_mirror, it_blackhole, it_gravity { 'swish' }
+					it_shield, it_heart, it_magnet, it_star, it_clock, it_key, it_switch { 'flower' }
+					else { 'land' }
+				})
+				if kind in [it_bomb, it_cannon, it_rocket, it_spring] {
+					for _ in 0 .. 8 {
+						g.pop('spark', e.x, e.y, 26, g.rnd(-220, 220), g.rnd(-260, 40), 500, 0.6)
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -1034,7 +1060,7 @@ fn (g &GameController) path_clear(x f32, d f32) bool {
 fn (mut g GameController) place(dt f32) {
 	s := &g.sim
 	for i, mut b in g.boats {
-		b.position = core.vec2(s.boat_x_at(i, s.rtime), ground_y + 12 + 3 * f32(math.sin(g.time * 2)))
+		b.position = core.vec2(s.boat_x_at(i, s.rtime), ground_y + 12 + 3 * f32(math.sin(g.time * 2)) + s.boat_dip[i])
 		b.rotation = 1.6 * f32(math.sin(g.time * 1.6))
 	}
 	for i, mut n in g.waves {
@@ -1043,6 +1069,7 @@ fn (mut g GameController) place(dt f32) {
 	for i in 0 .. g.plats.len {
 		p := s.lv.plats[i]
 		g.plats[i].position.x = (p[0] + p[1]) / 2 + s.plat_dx_at(i, s.rtime)
+		g.plats[i].position.y = p[2] + 15 + s.plat_dip[i]
 	}
 	for i, mut f in g.flows {
 		k := 1 + 0.08 * f32(math.sin(g.time * 3 + f32(i)))
@@ -1095,6 +1122,10 @@ fn (mut g GameController) place(dt f32) {
 			.fall {
 				a.node.position = core.vec2(b.rx, b.ry)
 				a.kine.speed = 1.8
+			}
+			.slide {
+				a.node.position = core.vec2(b.rx, b.ry)
+				a.kine.speed = 1.5
 			}
 			.safe {
 				mut rig := a.kine.node
