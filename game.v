@@ -280,12 +280,15 @@ fn (mut g GameController) load_level(i int) {
 		root.add_child(mut g.parts_n)
 	}
 	mut stage := g.stage
-	// nước, thuyền nằm sau người
+	// nước sau người: mặt sóng ngang ground_y, kéo dưới bờ và xuống đáy màn
+	// (không còn hộp nước cắt thẳng đáy/mép như bản cũ)
 	for q in lv.water {
-		wide := q[1] - q[0]
-		mut n := g.img(mut stage, 'water', (q[0] + q[1]) / 2, ground_y + 64, wide, 130)
+		wide := q[1] - q[0] + 70
+		mut n := g.img(mut stage, 'water', (q[0] + q[1]) / 2, ground_y + 252, wide, 520)
 		if mut sp := n.get_component[render.Sprite]() {
-			sp.draw_mode = 'tiled'
+			sp.draw_mode = 'sliced'
+			sp.border_top = 76
+			sp.border_bottom = 30
 			sp.pixel_scale = 0.5
 			if g.world == 3 {
 				sp.color = core.rgba(150, 165, 222, 255)
@@ -387,19 +390,25 @@ fn (mut g GameController) load_level(i int) {
 		g.boats << g.img(mut front, 'boat', b.x, ground_y + 12, 176, 64)
 	}
 	for q in lv.water {
-		// lớp nước trước che chân người và đáy thuyền
-		mut n := g.img(mut front, 'water', (q[0] + q[1]) / 2, ground_y + 88, q[1] - q[0], 104)
+		// lớp nước trước chỉ nhuộm chân người/đáy thuyền, mờ dần ở trên,
+		// không vẽ lại đường sóng (bản cũ lệch 36px tạo sóng đôi)
+		mut n := g.img(mut front, 'water_front', (q[0] + q[1]) / 2, ground_y + 264, q[1] - q[0] + 70, 480)
 		if mut sp := n.get_component[render.Sprite]() {
-			sp.draw_mode = 'tiled'
+			sp.draw_mode = 'sliced'
+			sp.border_top = 96
+			sp.border_bottom = 24
 			sp.pixel_scale = 0.5
-			sp.color = if g.world == 3 { core.rgba(150, 165, 222, 225) } else { core.rgba(255, 255, 255, 215) }
+			if g.world == 3 {
+				sp.color = core.rgba(150, 165, 222, 255)
+			}
 		}
 		g.waves << n
+		// bờ cong rộng che mép dọc của nước, cỏ khớp mặt đất
 		if q[0] > 0 {
-			g.img(mut front, 'bank' + if g.world > 0 { '${g.world + 1}' } else { '' }, q[0] + 10, ground_y + 66, 26, 134)
+			g.img(mut front, 'bank' + if g.world > 0 { '${g.world + 1}' } else { '' }, q[0] - 18, ground_y + 120, 80, 240)
 		}
 		if q[1] < 756 {
-			mut e := g.img(mut front, 'bank' + if g.world > 0 { '${g.world + 1}' } else { '' }, q[1] - 10, ground_y + 66, 26, 134)
+			mut e := g.img(mut front, 'bank' + if g.world > 0 { '${g.world + 1}' } else { '' }, q[1] + 18, ground_y + 120, 80, 240)
 			if mut sp := e.get_component[render.Sprite]() {
 				sp.flip_x = true
 			}
@@ -1009,7 +1018,7 @@ fn (mut g GameController) place(dt f32) {
 		b.rotation = 1.6 * f32(math.sin(g.time * 1.6))
 	}
 	for i, mut n in g.waves {
-		n.position.y = ground_y + 88 + 2.5 * f32(math.sin(g.time * 2.2 + f32(i)))
+		n.position.y = ground_y + 264 + 1.6 * f32(math.sin(g.time * 2.2 + f32(i)))
 	}
 	for i in 0 .. g.plats.len {
 		p := s.lv.plats[i]

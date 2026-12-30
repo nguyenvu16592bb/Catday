@@ -1,5 +1,4 @@
 *.jks
 *mat-khau*
-.env
-.env.*
+.env*
 build/
